@@ -1,15 +1,19 @@
+import {
+  sample,
+  asset,
+  builtins,
+  instance,
+  starter,
+  readAsset,
+  readScene,
+  transform,
+  pick,
+  clone,
+} from "./assembly.js";
 import { defaults, presets, readRules, controls } from "./settings.js";
 import { stage } from "./stage.js";
 
-import {
-  caveDefaults,
-  caveGroups,
-  readCave,
-  frame,
-  names,
-  room,
-  lamp,
-} from "./layout.js";
+import { caveGroups, readCave, frame, names, room, lamp } from "./layout.js";
 import { fallback } from "./fallback.js";
 const $ = (id) => document.getElementById(id);
 const icons = {
@@ -76,6 +80,19 @@ const identify = (d) =>
     JSON.stringify(defaults("slate"))
     ? defaults("slate")
     : d;
+let arranging = location.hash === "#room",
+  stageTab = "object";
+let bench = load("bench4", readCave) || sample(),
+  sceneData = load("scene4", readScene) || starter();
+let library = load("materials4", (list) => list.map(readAsset)) || [];
+const defaultAssets = builtins();
+const groupsForRoom = {
+  object: ["物体", "房间物体", transform],
+  library: ["素材", "素材库", {}],
+  lamp: caveGroups.lamp,
+  paths: caveGroups.paths,
+  view: caveGroups.view,
+};
 const stored = load("draft");
 const firstVisit = !load("visited", (v) => v === true);
 let r = identify(
@@ -84,8 +101,8 @@ let r = identify(
       ? defaults("slate")
       : stored,
   ),
-  c = load("surface3", readCave) || caveDefaults(),
-  inCave = location.hash === "#cave",
+  c = arranging ? sceneData : bench,
+  inCave = arranging || location.hash === "#cave",
   rockTab = "shape",
   sectionTab = "room",
   soft = false,
@@ -117,7 +134,19 @@ function notify(t) {
 function draw() {
   raf = 0;
   if (!paint) return;
-  const result = paint(r, mode, wire, inCave ? c : null);
+  const preview = arranging ? defaults("slate") : { ...r };
+  if (!inCave) {
+    const sh = preview.shape,
+      factor = Math.min(1, 4.5 / sh.width, 3.6 / sh.height, 4 / sh.depth);
+    if (factor < 1)
+      preview.shape = {
+        ...sh,
+        width: sh.width * factor,
+        height: sh.height * factor,
+        depth: sh.depth * factor,
+      };
+  }
+  const result = paint(preview, mode, wire, inCave ? c : null);
   if (!result) return;
   $("markers").replaceChildren();
   if (inCave) {
@@ -159,6 +188,30 @@ function draw() {
     : soft
       ? "CPU"
       : "CSM 3 × " + r.light.resolution;
+  if (arranging) {
+    $("title").textContent = "裂岩厅 · 第一室";
+    $("stats").textContent =
+      c.items.length +
+      " 个物体  ·  " +
+      c.lights.length +
+      " 盏灯  ·  " +
+      (soft ? "简化预览" : "PBR");
+    $("csm").textContent =
+      "场宽 " + frame(c, canvas.width / canvas.height).w.toFixed(1) + " m";
+    if (tab === "object") {
+      const o = c.items[c.selected];
+      $("instruction").textContent = "点选拖动 · 空白平移";
+      if (o && !o.hidden) {
+        const f = frame(c, canvas.width / canvas.height),
+          el = document.createElement("span");
+        el.style.left = 50 + (100 * (o.x - f.x)) / f.w + "%";
+        el.style.top = 50 - (100 * (o.y - f.y)) / f.h + "%";
+        el.style.borderColor = "#ffd887";
+        el.textContent = c.selected + 1;
+        $("markers").append(el);
+      }
+    }
+  }
   $("size").textContent = canvas.width + " × " + canvas.height;
 }
 function refresh() {
@@ -176,8 +229,15 @@ function styleLabel(m) {
   );
 }
 function changed() {
+  $("itemSize")?.update();
   save("draft");
-  save("surface3", c);
+  if (arranging) {
+    sceneData = c;
+    save("scene4", c);
+  } else {
+    bench = c;
+    save("bench4", c);
+  }
   if (!inCave) {
     const m = r.material;
     $("hintStyle").textContent = styleLabel(m);
@@ -191,7 +251,12 @@ function field(k, [label, min, max, step, unit]) {
     (["facets", "fill", "rim", "shafts", "pixels"].includes(k) ? " break" : "");
   const name = tab + "-" + k;
   el.innerHTML = '<label for="' + name + '">' + label + "</label>";
-  const group = tab === "lamp" ? c.lights[c.active] : (inCave ? c : r)[tab];
+  const group =
+    tab === "object"
+      ? c.items[c.selected]
+      : tab === "lamp"
+        ? c.lights[c.active]
+        : (inCave ? c : r)[tab];
   const input = (type, desc) => {
     const node = document.createElement("input");
     node.type = type;
@@ -281,13 +346,19 @@ function field(k, [label, min, max, step, unit]) {
 function show(g) {
   tab = g;
   refresh();
-  if (inCave) sectionTab = g;
+  if (arranging) stageTab = g;
+  else if (inCave) sectionTab = g;
   else rockTab = g;
-  const groups = inCave ? caveGroups : controls;
+  const groups = arranging ? groupsForRoom : inCave ? caveGroups : controls;
   for (const t of $("tabs").children)
     t.setAttribute("aria-pressed", t.id === "tab-" + g);
   $("caption").textContent = groups[g][1];
   $("fields").replaceChildren();
+  $("groupReset").hidden = tab === "library" || tab === "object";
+  if (tab === "object" || tab === "library") {
+    panel();
+    return;
+  }
   if (tab === "room" || tab === "lamp" || tab === "paths") {
     const grid = document.createElement("div");
     grid.id = "pathsGrid";
@@ -357,6 +428,13 @@ function show(g) {
       ["layers", "shafts", "sky"].includes(k)
     )
       return;
+    if (tab === "room" && c.room.form >= 5) {
+      const title = {
+        count: "棱面密度",
+        taper: c.room.form < 7 ? "断面收窄" : "方正度",
+      }[k];
+      if (title) def = [title, ...def.slice(1)];
+    }
     if (tab === "room" && c.room.form === 4) {
       const label = {
         width: "洞室宽度",
@@ -372,7 +450,7 @@ function show(g) {
   help.id = "help";
   if (inCave) {
     help.textContent = {
-      room: "切换形态会载入该形态的默认尺寸。五种岩体都使用一张连续网格，材质沿用岩样工坊。",
+      room: "切换形态会载入该形态的默认尺寸。地板、天花板和石块可单独存为素材。",
       lamp: "选中灯后拖动圆点。前后位置以岩体中心为零，正值朝向镜头。最多四盏。简化预览不显示阴影。",
       paths: "拖动画面查看视差。切换背景保留近景形体和灯位。",
       view: "拖动画面平移，镜头始终水平。曝光和环境光以岩样设置为基准。",
@@ -392,9 +470,13 @@ for (const [k, [title]] of Object.entries(presets))
   $("preset").add(new Option(title, k));
 function loadUI() {
   document.body.classList.toggle("section", inCave);
+  document.body.classList.toggle("arranging", arranging);
+  $("example").hidden = !inCave || arranging;
+  $("collect").hidden = arranging;
   for (const [key, isActive] of [
     ["rockPage", !inCave],
-    ["cavePage", inCave],
+    ["cavePage", inCave && !arranging],
+    ["roomPage", arranging],
   ]) {
     if (isActive) $(key).setAttribute("aria-current", "page");
     else $(key).removeAttribute("aria-current");
@@ -420,18 +502,34 @@ function loadUI() {
     ? load("savedSurface2", readSection)
     : load("baseline"));
   $("tabs").replaceChildren();
-  for (const [k, [title]] of Object.entries(inCave ? caveGroups : controls)) {
+  for (const [k, [title]] of Object.entries(
+    arranging ? groupsForRoom : inCave ? caveGroups : controls,
+  )) {
     const btn = document.createElement("button");
-    btn.innerHTML = icon(k) + title;
+    btn.innerHTML =
+      icon(k === "object" ? "mesh" : k === "library" ? "shape" : k) + title;
     btn.id = "tab-" + k;
     btn.onclick = () => show(k);
     $("tabs").append(btn);
   }
-  show(inCave ? sectionTab : rockTab);
+  if (arranging) {
+    $("serial").textContent = "ROOM / 003";
+    $("save").lastChild.textContent = "保存房间";
+    $("reset").title = "恢复第一室";
+    $("restore").disabled = !load("roomSave4", readScene);
+    $("saveNote").textContent = "房间自动暂存 · 导出包含所有已放置素材";
+    $("copy").title = "复制完整房间";
+    $("switchPage").href = "#cave";
+    $("switchPage").textContent = "制作素材";
+    $("canvas").setAttribute("aria-label", "房间编排，点选并拖动物体");
+  }
+  show(arranging ? stageTab : inCave ? sectionTab : rockTab);
   changed();
 }
 window.addEventListener("hashchange", () => {
-  inCave = location.hash === "#cave";
+  arranging = location.hash === "#room";
+  c = arranging ? sceneData : bench;
+  inCave = arranging || location.hash === "#cave";
   loadUI();
 });
 $("preset").onchange = () => {
@@ -441,25 +539,54 @@ $("preset").onchange = () => {
 $("groupReset").onclick = () => {
   if (tab === "lamp") c.lights[c.active] = lamp(c.active);
   else if (tab === "room") c.room = room(c.room.form);
-  else if (inCave) c[tab] = caveDefaults()[tab];
+  else if (inCave) c[tab] = sample()[tab];
   else r[tab] = defaults(r.preset)[tab];
   show(tab);
   changed();
 };
 $("reset").onclick = () => {
-  if (inCave) c = caveDefaults();
+  if (arranging) {
+    if (!confirm("恢复示例房间？当前编排会被替换，已保存的房间不受影响。"))
+      return;
+    c = starter();
+  } else if (inCave) c = sample();
   else r = defaults(r.preset);
   loadUI();
-  notify(inCave ? "已重置洞穴，保留当前岩样" : "已还原当前预设");
+  notify(
+    arranging
+      ? "已恢复第一室"
+      : inCave
+        ? "已重置洞穴，保留当前岩样"
+        : "已还原当前预设",
+  );
 };
 $("save").onclick = () => {
-  const ok = inCave ? save("savedSurface2", sectionData()) : save("baseline");
+  const ok = arranging
+    ? save("roomSave4", c)
+    : inCave
+      ? save("savedSurface2", sectionData())
+      : save("baseline");
   if (ok) {
     $("restore").disabled = false;
-    notify(inCave ? "洞穴与岩样已在本机保存" : "已保存本机基准 · 可随时读取");
+    notify(
+      arranging
+        ? "房间已保存"
+        : inCave
+          ? "洞穴与岩样已在本机保存"
+          : "已保存本机基准 · 可随时读取",
+    );
   } else notify("保存失败，请导出 JSON");
 };
 $("restore").onclick = () => {
+  if (arranging) {
+    const d = load("roomSave4", readScene);
+    if (d) {
+      c = d;
+      loadUI();
+      notify("已读取房间");
+    }
+    return;
+  }
   if (inCave) {
     const data = load("savedSurface2", readSection);
     if (!data) return;
@@ -494,6 +621,22 @@ canvas.onpointerdown = (e) => {
     const b = canvas.getBoundingClientRect(),
       f = frame(c, b.width / b.height);
     drag = [e.clientX, e.clientY, c.view.x, c.view.y, f.w / b.width];
+    if (tab === "object") {
+      const i = pick(
+        c,
+        f.x + (e.clientX - b.left - b.width / 2) * drag[4],
+        f.y - (e.clientY - b.top - b.height / 2) * drag[4],
+      );
+      if (i >= 0) {
+        c.selected = i;
+        const o = c.items[i];
+        drag[5] = o;
+        drag[2] = o.x;
+        drag[3] = o.y;
+        show(tab);
+        changed();
+      }
+    }
     if (tab === "lamp") {
       const i = c.lights.findIndex(
         (l) =>
@@ -518,16 +661,19 @@ function moveLamp(e) {
     v = frame(c, b.width / b.height);
   const x = v.x + ((e.clientX - b.x) / b.width - 0.5) * v.w;
   const y = v.y + (0.5 - (e.clientY - b.y) / b.height) * v.h;
-  const target = tab === "lamp" ? c.lights[c.active] : c.view;
+  const target = drag[5] || (tab === "lamp" ? c.lights[c.active] : c.view);
   const clamp = (a, m) => Math.max(-m, Math.min(m, Math.round(a * 10) / 10));
   if (tab === "lamp") {
-    target.x = clamp(x, 12);
-    target.y = clamp(y, 10);
+    target.x = clamp(x, 150);
+    target.y = clamp(y, 150);
+  } else if (drag[5]) {
+    target.x = clamp(drag[2] + (e.clientX - drag[0]) * drag[4], 150);
+    target.y = clamp(drag[3] - (e.clientY - drag[1]) * drag[4], 150);
   } else {
-    target.x = clamp(drag[2] - (e.clientX - drag[0]) * drag[4], 10);
-    target.y = clamp(drag[3] + (e.clientY - drag[1]) * drag[4], 8);
+    target.x = clamp(drag[2] - (e.clientX - drag[0]) * drag[4], 150);
+    target.y = clamp(drag[3] + (e.clientY - drag[1]) * drag[4], 150);
   }
-  if (tab === "lamp" || tab === "view")
+  if (drag[5] || tab === "lamp" || tab === "view")
     for (let axis of ["x", "y"]) {
       const n = $(tab + "-" + axis),
         s = n.closest(".field").querySelector("input[type=range]");
@@ -569,13 +715,25 @@ $("shot").onclick = () => {
     blob
       ? download(
           blob,
-          (inCave ? "cave-" + c.room.seed : "rock-" + r.shape.seed) + ".png",
+          (arranging
+            ? "room-1"
+            : inCave
+              ? "cave-" + c.room.seed
+              : "rock-" + r.shape.seed) + ".png",
         )
       : notify("无法输出图片"),
   );
 };
 const parameterText = () =>
-  JSON.stringify(inCave ? sectionData() : r, null, 2) + "\n";
+  JSON.stringify(
+    arranging
+      ? { format: "abyss-keeper/room-1", scene: c, assets: library }
+      : inCave
+        ? sectionData()
+        : r,
+    null,
+    2,
+  ) + "\n";
 function selectParameters() {
   const field = $("parameters");
   field.focus();
@@ -597,15 +755,32 @@ $("copy").onclick = async () => {
 $("export").onclick = () =>
   download(
     new Blob([parameterText()], { type: "application/json" }),
-    inCave ? "cave.json" : "rules.json",
+    arranging ? "room.json" : inCave ? "cave.json" : "rules.json",
   );
 $("import").onclick = () => $("file").click();
 $("file").onchange = async () => {
   const f = $("file").files[0];
   if (!f) return;
   try {
-    if (f.size > 65536) throw Error("文件超过 64 KB");
+    if (f.size > 4194304) throw Error("文件超过 4 MB");
     const data = JSON.parse(await f.text());
+    if (data.format === "abyss-keeper/room-1") {
+      const next = readScene(data.scene),
+        incoming = (data.assets || []).map(readAsset);
+      const seen = new Set(library.map((x) => JSON.stringify(x)));
+      const updated = library.concat(
+        incoming.filter((a) => !seen.has(JSON.stringify(a))),
+      );
+      if (!save("materials4", updated)) throw Error("素材存储空间不足");
+      library = updated;
+      sceneData = next;
+      c = next;
+      arranging = inCave = true;
+      location.hash = "#room";
+      loadUI();
+      notify("已载入房间与素材");
+      return;
+    }
     if (data.format === "abyss-keeper/cave-1") {
       r = identify(readRules(data.rock));
       loadUI();
@@ -615,8 +790,10 @@ $("file").onchange = async () => {
     if (data.format === "abyss-keeper/cave-2") {
       const next = readSection(data);
       r = next.rock;
-      c = next.cave;
-      if (!inCave) location.hash = "#cave";
+      bench = c = next.cave;
+      arranging = false;
+      inCave = true;
+      location.hash = "#cave";
     } else r = identify(readRules(data));
     loadUI();
     notify("规则已导入");
@@ -626,6 +803,178 @@ $("file").onchange = async () => {
     $("file").value = "";
   }
 };
+$("example").onclick = () => {
+  r = defaults("slate");
+  c = sample();
+  sectionTab = "room";
+  loadUI();
+  notify("已载入裂岩厅 · 50269");
+};
+$("collect").onclick = () => {
+  $("assetName").value =
+    (inCave ? names[c.room.form] : presets[r.preset][0]) +
+    " · " +
+    (library.length + 1);
+  $("newAsset").showModal();
+  $("assetName").select();
+};
+$("cancelAsset").onclick = () => $("newAsset").close();
+$("assetForm").onsubmit = (e) => {
+  e.preventDefault();
+  const name = $("assetName").value.trim();
+  if (!name) return;
+  const next = [asset(name, r, inCave ? c.room : null), ...library];
+  $("newAsset").close();
+  if (save("materials4", next)) {
+    library = next;
+    notify("已保存 · 房间编排 → 素材");
+  } else notify("存储空间不足，请先导出房间");
+};
+function panel() {
+  const root = $("fields");
+  const node = (parent, tag, text, cls) => {
+    const el = document.createElement(tag);
+    el.textContent = text;
+    if (cls) el.className = cls;
+    parent.append(el);
+    return el;
+  };
+  const button = (parent, text, fn, cls) => {
+    const b = node(parent, "button", text, cls);
+    b.onclick = () => {
+      fn();
+      changed();
+    };
+    return b;
+  };
+  const size = (o) => {
+    const d = o.shape || o.rock.shape;
+    return (
+      [d.width, d.height, d.depth]
+        .map((n) => +(n * (o.scale || 1)).toFixed(2))
+        .join(" × ") + " m"
+    );
+  };
+  function focus(o) {
+    const d = o.shape || o.rock.shape;
+    c.view.x = o.x;
+    c.view.y = o.y;
+    const v = frame(
+      { ...c, view: { ...c.view, zoom: 1 } },
+      canvas.width / canvas.height,
+    );
+    c.view.zoom = Math.max(
+      0.05,
+      Math.min(
+        5,
+        Math.floor((80 * Math.min(v.w / d.width, v.h / d.height)) / o.scale) /
+          100,
+      ),
+    );
+  }
+  function place(o) {
+    if (c.items.length >= 150) return notify("已达到 150 件上限");
+    c.selected = c.items.length;
+    c.items.push(o);
+    const d = o.shape || o.rock.shape;
+    if (Math.max(d.width, d.height) * o.scale * c.view.zoom > 22) focus(o);
+    show("object");
+  }
+  if (tab === "library") {
+    function row(a, i) {
+      const line = node(root, "div", "", "assetRow");
+      const desc = node(line, "div", "");
+      node(desc, "strong", a.name);
+      node(desc, "small", size(a));
+      button(
+        line,
+        "放入",
+        () => place(instance(a, c.view.x, c.view.y, 3)),
+        "primary",
+      );
+      if (i >= 0)
+        button(line, "移除", () => {
+          if (!confirm("从素材库移除「" + a.name + "」？已放置的实例会保留。"))
+            return;
+          const next = library.filter((_, j) => i !== j);
+          if (save("materials4", next)) {
+            library = next;
+            show(tab);
+          }
+        });
+    }
+    node(
+      root,
+      "p",
+      library.length
+        ? "本机素材 · " + library.length
+        : "在岩样工坊或洞穴切面点击「存为素材」即可加入。",
+      "subnote",
+    );
+    library.forEach(row);
+    node(root, "p", "内置素材", "subnote");
+    defaultAssets.forEach((a) => row(a, -1));
+  } else {
+    const grid = node(root, "div", "", "objectActions");
+    button(grid, "＋ 放入素材", () => show("library"), "primary");
+    button(grid, "恢复示例", () => $("reset").click());
+    button(grid, "清空房间", () => {
+      if (confirm("清空当前编排？不会移除素材库和保存的房间。")) {
+        c.items = [];
+        c.selected = 0;
+        show(tab);
+      }
+    });
+    if (!c.items.length) {
+      node(root, "p", "房间为空。请从素材库放入切面或石块。", "subnote");
+      return;
+    }
+    const list = node(root, "select", "", "itemSelect");
+    list.setAttribute("aria-label", "选择房间物体");
+    c.items.forEach((o, i) =>
+      list.add(
+        new Option(i + 1 + " · " + o.name + (o.hidden ? "（隐藏）" : ""), i),
+      ),
+    );
+    list.value = c.selected;
+    list.onchange = () => {
+      c.selected = +list.value;
+      show(tab);
+      changed();
+    };
+    const o = c.items[c.selected];
+    const bar = node(root, "div", "", "objectActions");
+    button(bar, "聚焦", () => focus(o));
+    button(bar, o.hidden ? "显示" : "隐藏", () => {
+      o.hidden = !o.hidden;
+      show(tab);
+    });
+    button(bar, "复制", () =>
+      place({
+        ...clone(o),
+        hidden: false,
+        x: Math.min(150, +(o.x + 0.5).toFixed(1)),
+      }),
+    );
+    button(bar, "删除", () => {
+      c.items.splice(c.selected, 1);
+      c.selected = Math.max(0, c.selected - 1);
+      show(tab);
+    });
+    const itemSize = node(root, "p", size(o), "subnote");
+    itemSize.id = "itemSize";
+    itemSize.update = () => (itemSize.textContent = size(o));
+    for (const [k, v] of Object.entries(transform)) field(k, v);
+    node(
+      root,
+      "p",
+      "拖动岩体改变位置，拖空白处平移。前后位置越大越靠近镜头。选不到的物体可以从上方列表选择。",
+      "subnote",
+    );
+  }
+  $("scroll").scrollTop = 0;
+}
+
 save("visited", true);
 $("hallPlate").addEventListener("load", refresh);
 loadUI();

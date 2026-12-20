@@ -1,3 +1,4 @@
+import { geometry, matrix } from "./assembly.js";
 // Software preview for WebViews without WebGL 2. Project the same meshes into
 // a small depth buffer. Lighting is approximate and has no shadow maps.
 import * as T from "three";
@@ -33,7 +34,6 @@ export function fallback(canvas) {
       ox = W / 2 - view.x * zoom,
       oy = H / 2 + view.y * zoom;
     const s = r.shape,
-      m = r.material,
       l = r.light;
     const stamp = JSON.stringify({ ...s, rotation: 0 });
     if (prev !== stamp) {
@@ -42,10 +42,10 @@ export function fallback(canvas) {
       single = stoneGeometry(s);
       prev = stamp;
     }
-    const key = c ? JSON.stringify(c.room) : "";
+    const key = c && !c.items ? JSON.stringify(c.room) : "";
     if (landKey !== key) {
       geoC?.dispose();
-      geoC = c ? surface(c.room) : null;
+      geoC = key ? surface(c.room) : null;
       landKey = key;
     }
     if (c) sky(ctx, W, H, c, r);
@@ -88,10 +88,6 @@ export function fallback(canvas) {
             col: rgb(l.torch),
           },
         ];
-    const body = rgb(r.color.body),
-      top = rgb(r.color.upper),
-      bottom = rgb(r.color.lower),
-      mineral = rgb(r.color.mineral);
     const keyRGB = rgb(l.key),
       exposure = Math.sqrt(r.camera.exposure * (c ? c.view.exposure : 1));
     const sun = new T.Vector3().setFromSphericalCoords(
@@ -105,11 +101,18 @@ export function fallback(canvas) {
       D = new T.Vector3(),
       E = new T.Vector3(),
       N = new T.Vector3();
-    function plot() {
-      const geo = c ? geoC : single,
-        mat = new T.Matrix4().makeRotationY(
-          c ? 0 : (s.rotation * Math.PI) / 180,
-        );
+    function plot(o) {
+      const rule = o ? o.rock : r,
+        s = rule.shape,
+        m = rule.material;
+      const body = rgb(rule.color.body),
+        top = rgb(rule.color.upper),
+        bottom = rgb(rule.color.lower),
+        mineral = rgb(rule.color.mineral);
+      const geo = o ? geometry(o) : c ? geoC : single,
+        mat = o
+          ? matrix(o)
+          : new T.Matrix4().makeRotationY(c ? 0 : (s.rotation * Math.PI) / 180);
       const { position: p, shade, rockP } = geo.attributes;
       for (let j = 0; j < p.count; j += 3) {
         A.fromBufferAttribute(p, j).applyMatrix4(mat);
@@ -136,7 +139,7 @@ export function fallback(canvas) {
           );
         if (low > high || right < left) continue;
         const tint = Math.sqrt(
-          Math.max(0.01, 1 + shade.getX(j) * r.color.variation),
+          Math.max(0.01, 1 + shade.getX(j) * rule.color.variation),
         );
         const direct = c
           ? 0
@@ -239,7 +242,9 @@ export function fallback(canvas) {
         }
       }
     }
-    plot();
+    if (c?.items) {
+      for (const o of c.items) if (!o.hidden) plot(o);
+    } else plot();
     ctx.putImageData(image, 0, 0);
     return [single.userData.planes, single.attributes.position.count / 3];
   };

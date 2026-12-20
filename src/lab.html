@@ -15,7 +15,7 @@
   </div>
   <div class="pages" aria-label="工作视图">
     <a href="#rock" id="rockPage">岩样工坊</a>
-    <a href="#cave" id="cavePage">洞穴切面</a>
+    <a href="#cave" id="cavePage">洞穴切面</a><a id="roomPage" href="#room">房间编排</a>
   </div>
   <div class="actions">
     <button id="import" title="从 JSON 导入规则" data-icon="up">导入<span>规则</span></button>
@@ -47,6 +47,8 @@
   <aside>
     <div class="tools">
       <label class="preset"><span id="presetTitle">岩样预设</span><select id="preset" aria-label="岩样预设"></select></label>
+      <button id="collect">存为素材</button>
+      <button id="example">样板</button>
       <button data-icon="refresh" id="reset" title="重置整套预设">重置</button>
     </div>
     <nav id="tabs" aria-label="参数分类"></nav>
@@ -63,6 +65,7 @@
     </div>
   </aside>
 </main>
+<dialog id="newAsset"><form id="assetForm"><strong>保存到房间素材库</strong><input id="assetName" required maxlength="36" aria-label="素材名称"><div class="buttons"><button id="cancelAsset" type="button">取消</button><button class="primary">保存素材</button></div></form></dialog>
 <dialog id="manual" aria-labelledby="copyTitle">
   <strong id="copyTitle">复制当前参数</strong>
   <p>浏览器未允许直接写入剪贴板。长按下方文本，选择「全选」后复制。</p>

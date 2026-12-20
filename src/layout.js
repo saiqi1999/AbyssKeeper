@@ -1,16 +1,28 @@
+import { strata, boulder } from "./strata.js";
 import { hall } from "./hall.js";
 import * as T from "three";
 import { random } from "./stone.js";
-export const names = ["连续石柱", "石墙", "石堆", "倒悬石堆", "裂岩厅"];
+export const names = [
+  "连续石柱",
+  "石墙",
+  "石堆",
+  "倒悬石堆",
+  "裂岩厅",
+  "地板",
+  "天花板",
+  "地表块石",
+  "扁平岩板",
+  "尖岩",
+];
 export const caveGroups = {
   room: [
     "岩体",
     "连续岩面",
     {
       seed: ["岩体种子", 1, 99999, 1],
-      width: ["宽度", 1, 20, 0.1, "m"],
-      height: ["高度", 1, 15, 0.1, "m"],
-      depth: ["厚度", 0.5, 7, 0.1, "m"],
+      width: ["宽度", 0.1, 100, 0.1, "m"],
+      height: ["高度", 0.1, 100, 0.1, "m"],
+      depth: ["厚度", 0.1, 100, 0.1, "m"],
       count: ["纵向棱数", 8, 60, 2],
       levels: ["岩层细分", 3, 24, 1],
       rough: ["岩面起伏", 0, 100, 1, "%"],
@@ -23,11 +35,11 @@ export const caveGroups = {
     "独立点光源",
     {
       hue: ["颜色"],
-      power: ["强度", 0, 150, 0.5],
-      radius: ["范围", 1, 32, 0.5, "m"],
-      x: ["左右位置", -12, 12, 0.1, "m"],
-      y: ["垂直位置", -10, 10, 0.1, "m"],
-      z: ["前后位置", -5, 12, 0.1, "m"],
+      power: ["强度", 0, 800, 0.5],
+      radius: ["范围", 1, 160, 0.5, "m"],
+      x: ["左右位置", -150, 150, 0.1, "m"],
+      y: ["垂直位置", -150, 150, 0.1, "m"],
+      z: ["前后位置", -150, 150, 0.1, "m"],
       shadow: ["阴影", 0, 100, 1, "%"],
     },
   ],
@@ -40,7 +52,9 @@ export const caveGroups = {
       mist: ["雾量", 0, 100, 1, "%"],
       sky: ["远处天光"],
       dark: ["近处暗部"],
-      offset: ["远景横移", -20, 20, 0.1, "m"],
+      offset: ["远景横移", -150, 150, 0.1, "m"],
+      lift: ["远景升降", -150, 150, 0.1, "m"],
+      magnify: ["背景倍率", 0.8, 3, 0.01, "×"],
       shafts: ["光束", 0, 100, 1, "%"],
     },
   ],
@@ -48,9 +62,9 @@ export const caveGroups = {
     "取景",
     "水平正交",
     {
-      zoom: ["放大倍率", 0.5, 3, 0.01, "×"],
-      x: ["水平平移", -10, 10, 0.1, "m"],
-      y: ["垂直平移", -8, 8, 0.1, "m"],
+      zoom: ["放大倍率", 0.05, 5, 0.01, "×"],
+      x: ["水平平移", -150, 150, 0.1, "m"],
+      y: ["垂直平移", -150, 150, 0.1, "m"],
       ambient: ["环境光", 0, 3, 0.01],
       exposure: ["曝光倍率", 0.1, 3, 0.01],
     },
@@ -63,6 +77,11 @@ export function room(form = 0) {
     [10, 5, 4, 32, 7, 78],
     [10, 5, 4, 32, 7, 78],
     [16, 9, 3.8, 44, 9, 40],
+    [18, 3, 4, 34, 6, 28],
+    [19, 3.6, 4, 38, 7, 43],
+    [1.6, 1.1, 1.2, 20, 5, 64],
+    [2.8, 0.5, 1.7, 18, 4, 93],
+    [1, 2.4, 1, 14, 4, 37],
   ][form];
   return {
     form,
@@ -102,6 +121,8 @@ export const caveDefaults = () => ({
     sky: "#76adbc",
     dark: "#081324",
     offset: 0,
+    lift: 0,
+    magnify: 1,
     shafts: 32,
   },
   view: { zoom: 1, x: 0, y: 0, ambient: 0.62, exposure: 1 },
@@ -143,12 +164,16 @@ export function readCave(c) {
     active: c.active,
     paths: {
       backdrop: [0, 1, 2].includes(c.paths?.backdrop) ? c.paths.backdrop : 0,
-      ...check("paths", c.paths),
+      ...check("paths", { lift: 0, magnify: 1, ...c.paths }),
     },
     view: check("view", c.view),
   };
 }
-export function frame({ room: r, view: v }, aspect) {
+export function frame({ room: r, view: v, items }, aspect) {
+  if (items) {
+    let h = Math.max(10, 16 / aspect) / v.zoom;
+    return { w: h * aspect, h, x: v.x, y: v.y };
+  }
   if (r.form === 4) {
     const h = Math.max(r.height * 0.98, (r.width * 0.94) / aspect) / v.zoom;
     return { w: h * aspect, h, x: v.x, y: v.y };
@@ -157,6 +182,8 @@ export function frame({ room: r, view: v }, aspect) {
   return { w: h * aspect, h, x: v.x, y: v.y };
 }
 export function surface(r) {
+  if (r.form === 5 || r.form === 6) return strata(r);
+  if (r.form >= 7) return boulder(r);
   if (r.form === 4) return hall(r);
   const { width: w, height: h, depth: d, count: N, levels: M, form } = r;
   const rng = random(r.seed),

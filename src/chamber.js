@@ -1,3 +1,4 @@
+import { geometry, matrix } from "./assembly.js";
 import * as T from "three";
 import { frame, surface } from "./layout.js";
 import { layerRock } from "./stone.js";
@@ -15,7 +16,7 @@ export function sky(ctx, w, h, c) {
       speed = 1 - b.parallax * 0.009;
     const scale =
       Math.max(w / image.naturalWidth, h / image.naturalHeight) *
-      Math.max(1, 1.25 * v.zoom ** speed);
+      Math.max(1, 1.25 * b.magnify * v.zoom ** speed);
     const W = image.naturalWidth * scale,
       H = image.naturalHeight * scale;
     const x = Math.max(
@@ -24,7 +25,7 @@ export function sky(ctx, w, h, c) {
     );
     const y = Math.max(
       h - H,
-      Math.min(0, (h - H) / 2 + (v.y * speed * h) / f.h),
+      Math.min(0, (h - H) / 2 + ((v.y * speed - b.lift) * h) / f.h),
     );
     ctx.drawImage(image, x, y, W, H);
     ctx.save();
@@ -55,11 +56,11 @@ export function sky(ctx, w, h, c) {
   for (let i = 1; i <= b.layers; i++) {
     const p = i / b.layers,
       speed = 1 - b.parallax * 0.01 * (1 - 0.56 * p ** 2);
-    const scale = v.zoom ** speed,
+    const scale = b.magnify * v.zoom ** speed,
       unit = h * scale,
       px = h / frame(c, w / h).h,
       dx = (b.offset - v.x) * speed * px,
-      dy = v.y * speed * px;
+      dy = (v.y * speed - b.lift) * px;
     const dark = mix((1 - p) ** 2 * (0.12 + b.mist * 0.004));
     ctx.fillStyle = dark;
     for (let dir of [1, -1]) {
@@ -119,7 +120,7 @@ export function sky(ctx, w, h, c) {
 }
 export function makeChamber(renderer) {
   const scene = new T.Scene(),
-    cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 80);
+    cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 5000);
   const mat = new T.MeshStandardMaterial({ flatShading: true }),
     apply = layerRock(mat);
   const mesh = new T.Mesh(new T.BufferGeometry(), mat);
@@ -130,6 +131,7 @@ export function makeChamber(renderer) {
   texture.colorSpace = T.SRGBColorSpace;
   scene.background = texture;
   scene.add(mesh, base);
+  const objects = new Map();
   let key = "",
     skyKey = "",
     points = [];
@@ -140,15 +142,42 @@ export function makeChamber(renderer) {
     cam.right = f.w / 2;
     cam.top = f.h / 2;
     cam.bottom = -f.h / 2;
-    cam.position.set(f.x, f.y, 25);
+    cam.position.set(f.x, f.y, 2000);
     cam.updateProjectionMatrix();
-    const id = JSON.stringify(c.room);
-    if (key !== id) {
-      mesh.geometry.dispose();
-      mesh.geometry = surface(c.room);
-      key = id;
+    mesh.visible = !c.items;
+    const wanted = new Set(c.items || []);
+    for (let [o, m] of objects)
+      if (!wanted.has(o)) {
+        scene.remove(m);
+        m.geometry.dispose();
+        m.material.dispose();
+        objects.delete(o);
+      }
+    if (c.items)
+      for (let o of c.items) {
+        let m = objects.get(o);
+        if (!m) {
+          const material = new T.MeshStandardMaterial({ flatShading: true });
+          layerRock(material)(o.rock);
+          m = new T.Mesh(geometry(o), material);
+          m.matrixAutoUpdate = false;
+          m.castShadow = m.receiveShadow = true;
+          scene.add(m);
+          objects.set(o, m);
+        }
+        m.visible = !o.hidden;
+        m.matrix.copy(matrix(o));
+        m.matrixWorldNeedsUpdate = true;
+      }
+    else {
+      const id = JSON.stringify(c.room);
+      if (key !== id) {
+        mesh.geometry.dispose();
+        mesh.geometry = surface(c.room);
+        key = id;
+      }
+      apply(r);
     }
-    apply(r);
     base.color.set(r.light.fill);
     base.intensity = r.light.ambient * c.view.ambient;
     renderer.toneMappingExposure = r.camera.exposure * c.view.exposure;
@@ -157,6 +186,7 @@ export function makeChamber(renderer) {
       height,
       c.paths,
       c.view,
+      !!c.items,
       c.room.width,
       c.room.height,
       c.room.form,

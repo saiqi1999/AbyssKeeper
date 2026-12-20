@@ -937,4 +937,124 @@ body:not(.section) #switchPage,
 .section #canvas {
   cursor: grab;
 }
-#pathsGrid button:last-child:nth-child(odd){grid-column:1/-1}
+#pathsGrid button:last-child:nth-child(odd) {
+  grid-column: 1/-1;
+}
+[hidden] {
+  display: none !important;
+}
+.tools {
+  padding: 12px;
+  gap: 6px;
+}
+.tools button {
+  padding: 0 9px;
+  white-space: nowrap;
+}
+.tools #reset svg {
+  display: none;
+}
+.section .preset span {
+  display: none;
+}
+.arranging .preset,
+.arranging #collect {
+  display: none;
+}
+.arranging .tools {
+  display: none;
+}
+.arranging nav {
+  padding-top: 5px;
+}
+.assetRow,
+.objectActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 7px 0;
+}
+.assetRow {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.assetRow > div {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.assetRow small,
+.subnote {
+  display: block;
+  color: #a5b5bf;
+  line-height: 1.55;
+  font-size: 12px;
+  margin: 4px 0;
+}
+.assetRow button,
+.objectActions button {
+  height: 34px;
+  padding: 0 10px;
+}
+.objectActions button {
+  flex: 1;
+}
+.itemSelect {
+  width: 100%;
+  margin: 6px 0;
+  color: #ffd791;
+}
+#newAsset {
+  background: #171e27;
+  color: white;
+  border: 1px solid #596374;
+  border-radius: 10px;
+  padding: 23px;
+  width: min(92vw, 350px);
+}
+#assetName {
+  display: block;
+  width: 100%;
+  margin: 18px 0;
+  height: 40px;
+  padding: 6px;
+}
+@media (max-width: 985px) {
+  .brand div {
+    display: none;
+  }
+  .pages a {
+    padding: 7px 9px;
+  }
+  .preset span {
+    display: none;
+  }
+}
+@media (max-width: 620px) {
+  .brand {
+    display: none;
+  }
+  header {
+    gap: 4px;
+    padding: 0 6px;
+  }
+  .actions button svg {
+    display: none;
+  }
+  .pages a {
+    padding: 7px 6px;
+    font-size: 12px;
+  }
+  .tools {
+    padding: 7px;
+  }
+  .tools button {
+    font-size: 12px;
+    padding: 0 7px;
+  }
+  .actions button {
+    padding: 0 5px;
+  }
+  .arranging nav button {
+    font-size: 12px;
+  }
+}
