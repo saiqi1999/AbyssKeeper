@@ -4,6 +4,36 @@ import { layerRock } from "./stone.js";
 export function sky(ctx, w, h, c) {
   const b = c.paths,
     v = c.view;
+  const image = globalThis.document?.getElementById?.("hallPlate");
+  if (b.backdrop === 2) {
+    ctx.fillStyle = b.dark;
+    ctx.fillRect(0, 0, w, h);
+    return;
+  }
+  if (b.backdrop === 1 && image?.naturalWidth) {
+    const f = frame(c, w / h),
+      speed = 1 - b.parallax * 0.009;
+    const scale =
+      Math.max(w / image.naturalWidth, h / image.naturalHeight) *
+      Math.max(1, 1.25 * v.zoom ** speed);
+    const W = image.naturalWidth * scale,
+      H = image.naturalHeight * scale;
+    const x = Math.max(
+      w - W,
+      Math.min(0, (w - W) / 2 + ((b.offset - v.x * speed) * h) / f.h),
+    );
+    const y = Math.max(
+      h - H,
+      Math.min(0, (h - H) / 2 + (v.y * speed * h) / f.h),
+    );
+    ctx.drawImage(image, x, y, W, H);
+    ctx.save();
+    ctx.globalAlpha = b.mist * 0.008;
+    ctx.fillStyle = b.dark;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+    return;
+  }
   const mix = (t) => new T.Color(b.dark).lerp(new T.Color(b.sky), t).getStyle();
   const g = ctx.createRadialGradient(
     0.57 * w,
@@ -122,7 +152,16 @@ export function makeChamber(renderer) {
     base.color.set(r.light.fill);
     base.intensity = r.light.ambient * c.view.ambient;
     renderer.toneMappingExposure = r.camera.exposure * c.view.exposure;
-    const sk = JSON.stringify([width, height, c.paths, c.view]);
+    const sk = JSON.stringify([
+      width,
+      height,
+      c.paths,
+      c.view,
+      c.room.width,
+      c.room.height,
+      c.room.form,
+      globalThis.document?.getElementById?.("hallPlate")?.naturalWidth,
+    ]);
     if (sk !== skyKey) {
       bg.width = Math.ceil(width);
       bg.height = Math.ceil(height);

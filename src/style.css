@@ -937,3 +937,4 @@ body:not(.section) #switchPage,
 .section #canvas {
   cursor: grab;
 }
+#pathsGrid button:last-child:nth-child(odd){grid-column:1/-1}

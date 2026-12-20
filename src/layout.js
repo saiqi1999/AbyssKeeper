@@ -1,6 +1,7 @@
+import { hall } from "./hall.js";
 import * as T from "three";
 import { random } from "./stone.js";
-export const names = ["连续石柱", "石墙", "石堆", "倒悬石堆"];
+export const names = ["连续石柱", "石墙", "石堆", "倒悬石堆", "裂岩厅"];
 export const caveGroups = {
   room: [
     "岩体",
@@ -61,6 +62,7 @@ export function room(form = 0) {
     [12, 7, 3, 44, 8, 14],
     [10, 5, 4, 32, 7, 78],
     [10, 5, 4, 32, 7, 78],
+    [16, 9, 3.8, 44, 9, 40],
   ][form];
   return {
     form,
@@ -72,7 +74,7 @@ export function room(form = 0) {
     levels,
     rough: 63,
     taper,
-    lean: 5,
+    lean: form === 4 ? 0 : 5,
   };
 }
 export const lamp = (i) => ({
@@ -85,13 +87,18 @@ export const lamp = (i) => ({
   shadow: 80,
 });
 export const caveDefaults = () => ({
-  room: room(),
-  lights: [lamp(0), lamp(1)],
+  room: room(4),
+  lights: [
+    { ...lamp(0), x: -4.2, y: -0.7, z: 1.4, power: 42, hue: "#ff9c42" },
+    { ...lamp(1), x: 5, y: -0.6, z: 2.1, power: 25 },
+    { ...lamp(2), x: -3.2, y: 1.5, z: 1.5, hue: "#ffb952", power: 11 },
+  ],
   active: 0,
   paths: {
+    backdrop: 1,
     layers: 5,
     parallax: 90,
-    mist: 52,
+    mist: 40,
     sky: "#76adbc",
     dark: "#081324",
     offset: 0,
@@ -134,15 +141,23 @@ export function readCave(c) {
     room: { form: c.room.form, ...check("room", c.room) },
     lights: c.lights.map((x) => check("lamp", x)),
     active: c.active,
-    paths: check("paths", c.paths),
+    paths: {
+      backdrop: [0, 1, 2].includes(c.paths?.backdrop) ? c.paths.backdrop : 0,
+      ...check("paths", c.paths),
+    },
     view: check("view", c.view),
   };
 }
 export function frame({ room: r, view: v }, aspect) {
+  if (r.form === 4) {
+    const h = Math.max(r.height * 0.98, (r.width * 0.94) / aspect) / v.zoom;
+    return { w: h * aspect, h, x: v.x, y: v.y };
+  }
   let h = Math.max(r.height * 1.26, (r.width * 1.27) / aspect) / v.zoom;
   return { w: h * aspect, h, x: v.x, y: v.y };
 }
 export function surface(r) {
+  if (r.form === 4) return hall(r);
   const { width: w, height: h, depth: d, count: N, levels: M, form } = r;
   const rng = random(r.seed),
     a = rng() * 6.28,

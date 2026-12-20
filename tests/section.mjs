@@ -17,10 +17,10 @@ test("slate sample preserves the five original groups", () =>
     ...readRules(slate),
     preset: "slate",
   }));
-for (let form = 0; form < 4; form++)
+for (let form = 0; form < names.length; form++)
   test(
     names[form] +
-      " is closed with continuous mineral coordinates and exact dimensions",
+      " is closed with continuous mineral coordinates and deterministic geometry",
     () => {
       const r = room(form),
         geo = surface(r),
@@ -39,17 +39,18 @@ for (let form = 0; form < 4; form++)
       assert.equal(edges.size, p.count);
       for (let edge of edges.keys())
         assert.ok(edges.has(edge.split(">").reverse().join(">")));
-      assert.ok(
-        geo.boundingBox
-          .getSize(new Vector3())
-          .distanceTo(new Vector3(r.width, r.height, r.depth)) < 1e-5,
-      );
+      if (form !== 4)
+        assert.ok(
+          geo.boundingBox
+            .getSize(new Vector3())
+            .distanceTo(new Vector3(r.width, r.height, r.depth)) < 1e-5,
+        );
       assert.deepEqual(p.array, surface(r).attributes.position.array);
     },
   );
 test("four lights round trip and invalid saves fail", () => {
   const c = caveDefaults();
-  c.lights.push(lamp(2), lamp(3));
+  c.lights.push(lamp(3));
   c.active = 3;
   assert.deepEqual(readCave(JSON.parse(JSON.stringify(c))), c);
   c.lights.push(lamp(0));
@@ -83,14 +84,14 @@ test("light edits preserve mesh, removal and form changes update scene", () => {
     draw(r, c);
     const mesh = scene.children.find((o) => o.isMesh),
       geo = mesh.geometry;
-    assert.equal(scene.children.filter((o) => o.isPointLight).length, 2);
+    assert.equal(scene.children.filter((o) => o.isPointLight).length, 3);
     c.lights.pop();
     c.lights[0].x = 6;
     draw(r, c);
     assert.equal(mesh.geometry, geo);
     assert.deepEqual(
       scene.children.filter((o) => o.isPointLight).map((l) => l.position.x),
-      [6],
+      [6, c.lights[1].x],
     );
     c.room = room(3);
     draw(r, c);
@@ -98,4 +99,23 @@ test("light edits preserve mesh, removal and form changes update scene", () => {
   } finally {
     delete globalThis.document;
   }
+});
+test("hall backdrop choices persist, support original saves and do not alter the mesh", () => {
+  const c = caveDefaults();
+  assert.equal(c.room.form, 4);
+  const mesh = surface(c.room);
+  const ray = new Vector3();
+  const vertices = mesh.attributes.position;
+  for (let j = 0; j < vertices.count; j++) {
+    ray.fromBufferAttribute(vertices, j);
+    assert.ok(Math.hypot(ray.x, ray.y) > 1);
+  }
+  for (let id of [0, 1, 2]) {
+    c.paths.backdrop = id;
+    const saved = readCave(JSON.parse(JSON.stringify(c)));
+    assert.equal(saved.paths.backdrop, id);
+    assert.deepEqual(saved.room, c.room);
+  }
+  delete c.paths.backdrop;
+  assert.equal(readCave(c).paths.backdrop, 0);
 });

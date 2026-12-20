@@ -84,7 +84,7 @@ let r = identify(
       ? defaults("slate")
       : stored,
   ),
-  c = load("surface2", readCave) || caveDefaults(),
+  c = load("surface3", readCave) || caveDefaults(),
   inCave = location.hash === "#cave",
   rockTab = "shape",
   sectionTab = "room",
@@ -177,7 +177,7 @@ function styleLabel(m) {
 }
 function changed() {
   save("draft");
-  save("surface2", c);
+  save("surface3", c);
   if (!inCave) {
     const m = r.material;
     $("hintStyle").textContent = styleLabel(m);
@@ -288,7 +288,7 @@ function show(g) {
     t.setAttribute("aria-pressed", t.id === "tab-" + g);
   $("caption").textContent = groups[g][1];
   $("fields").replaceChildren();
-  if (tab === "room" || tab === "lamp") {
+  if (tab === "room" || tab === "lamp" || tab === "paths") {
     const grid = document.createElement("div");
     grid.id = "pathsGrid";
     $("fields").append(grid);
@@ -305,10 +305,18 @@ function show(g) {
       };
       grid.append(b);
     }
-    if (tab === "room")
+    if (tab === "paths")
+      ["多层剪影", "裂岩厅贴图", "纯色"].forEach((name, i) =>
+        button(name, c.paths.backdrop === i, () => (c.paths.backdrop = i)),
+      );
+    else if (tab === "room")
       names.forEach((n, i) =>
         button(n, c.room.form === i, () => {
-          if (c.room.form !== i) c.room = { ...room(i), seed: c.room.seed };
+          if (c.room.form !== i) {
+            c.room = { ...room(i), seed: c.room.seed };
+            c.view.x = c.view.y = 0;
+            c.view.zoom = 1;
+          }
         }),
       );
     else {
@@ -342,15 +350,31 @@ function show(g) {
     }
   }
   Object.entries(groups[g][2]).forEach(([k, def]) => {
+    if (tab === "paths" && c.paths.backdrop === 2 && k !== "dark") return;
+    if (
+      tab === "paths" &&
+      c.paths.backdrop === 1 &&
+      ["layers", "shafts", "sky"].includes(k)
+    )
+      return;
+    if (tab === "room" && c.room.form === 4) {
+      const label = {
+        width: "洞室宽度",
+        height: "洞室高度",
+        count: "岩棱密度",
+        taper: "洞口收束",
+      }[k];
+      if (label) def = [label, ...def.slice(1)];
+    }
     if (!(soft && tab === "lamp" && k === "shadow")) field(k, def);
   });
   const help = document.createElement("p");
   help.id = "help";
   if (inCave) {
     help.textContent = {
-      room: "切换形态会载入该形态的默认尺寸。四种岩体都使用一张连续网格，材质沿用岩样工坊。",
+      room: "切换形态会载入该形态的默认尺寸。五种岩体都使用一张连续网格，材质沿用岩样工坊。",
       lamp: "选中灯后拖动圆点。前后位置以岩体中心为零，正值朝向镜头。最多四盏。简化预览不显示阴影。",
-      paths: "拖动画面观察分层视差。层数设为零可单独检查近景岩面。",
+      paths: "拖动画面查看视差。切换背景保留近景形体和灯位。",
       view: "拖动画面平移，镜头始终水平。曝光和环境光以岩样设置为基准。",
     }[tab];
   } else {
@@ -603,5 +627,6 @@ $("file").onchange = async () => {
   }
 };
 save("visited", true);
+$("hallPlate").addEventListener("load", refresh);
 loadUI();
 new ResizeObserver(refresh).observe(canvas);

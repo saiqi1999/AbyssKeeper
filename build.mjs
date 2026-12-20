@@ -15,6 +15,7 @@ const js = (
   })
 ).outputFiles[0].text;
 const body = read("src/lab.html")
+  .replace("HALL_IMAGE", readFileSync("src/hall.webp").toString("base64"))
   .replace("/* STYLES */", () => read("src/style.css"))
   .replace("/* BUNDLE */", () => js.replace(/<\/script/gi, "<\\/script"));
 writeFileSync(
