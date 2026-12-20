@@ -1058,3 +1058,18 @@ body:not(.section) #switchPage,
     font-size: 12px;
   }
 }
+.arranging #stage:after {
+  background: none;
+  box-shadow: none;
+}
+.directions {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+  margin: 8px 0;
+}
+.directions button {
+  padding: 0;
+  font-size: 13px;
+  height: 34px;
+}

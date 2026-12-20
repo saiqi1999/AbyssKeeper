@@ -4,6 +4,10 @@ import {
   builtins,
   instance,
   starter,
+  enclosure,
+  orient,
+  directions,
+  matrix,
   readAsset,
   readScene,
   transform,
@@ -80,10 +84,15 @@ const identify = (d) =>
     JSON.stringify(defaults("slate"))
     ? defaults("slate")
     : d;
-let arranging = location.hash === "#room",
+let cutMode = location.hash === "#cutaway";
+const draftKey = () => (cutMode ? "cutDraft" : "scene4"),
+  slot = () => (cutMode ? "cutSave" : "roomSave4");
+const openRoom = () =>
+  load(draftKey(), readScene) || (cutMode ? enclosure() : starter());
+let arranging = location.hash === "#room" || cutMode,
   stageTab = "object";
 let bench = load("bench4", readCave) || sample(),
-  sceneData = load("scene4", readScene) || starter();
+  sceneData = openRoom();
 let library = load("materials4", (list) => list.map(readAsset)) || [];
 const defaultAssets = builtins();
 const groupsForRoom = {
@@ -189,7 +198,7 @@ function draw() {
       ? "CPU"
       : "CSM 3 × " + r.light.resolution;
   if (arranging) {
-    $("title").textContent = "裂岩厅 · 第一室";
+    $("title").textContent = cutMode ? "裂岩厅 · 四面围合" : "裂岩厅 · 第一室";
     $("stats").textContent =
       c.items.length +
       " 个物体  ·  " +
@@ -233,7 +242,7 @@ function changed() {
   save("draft");
   if (arranging) {
     sceneData = c;
-    save("scene4", c);
+    save(draftKey(), c);
   } else {
     bench = c;
     save("bench4", c);
@@ -244,19 +253,20 @@ function changed() {
   }
   refresh();
 }
-function field(k, [label, min, max, step, unit]) {
+function field(k, [label, min, max, step, unit], override = null) {
   const el = document.createElement("div");
   el.className =
     "field" +
     (["facets", "fill", "rim", "shafts", "pixels"].includes(k) ? " break" : "");
-  const name = tab + "-" + k;
+  const name = (override ? "cut" : tab) + "-" + k;
   el.innerHTML = '<label for="' + name + '">' + label + "</label>";
   const group =
-    tab === "object"
+    override ||
+    (tab === "object"
       ? c.items[c.selected]
       : tab === "lamp"
         ? c.lights[c.active]
-        : (inCave ? c : r)[tab];
+        : (inCave ? c : r)[tab]);
   const input = (type, desc) => {
     const node = document.createElement("input");
     node.type = type;
@@ -301,15 +311,27 @@ function field(k, [label, min, max, step, unit]) {
     value.append(num);
     if (unit)
       value.insertAdjacentHTML("beforeend", "<small>" + unit + "</small>");
+    const fine = tab === "object" && k === "z";
+    const windowZ = () => {
+      if (!fine) return;
+      const center = Math.round(group[k]);
+      range.min = Math.max(min, center - 8);
+      range.max = Math.min(max, center + 8);
+    };
+    windowZ();
     const sync = () => {
       range.value = group[k];
       num.value = group[k];
       range.style.setProperty(
         "--pct",
-        (100 * (group[k] - min)) / (max - min) + "%",
+        (100 * (group[k] - range.min)) / (range.max - range.min) + "%",
       );
     };
     sync();
+    range.onchange = () => {
+      windowZ();
+      sync();
+    };
     range.oninput = () => {
       group[k] = +range.value;
       sync();
@@ -317,8 +339,13 @@ function field(k, [label, min, max, step, unit]) {
     };
     num.onchange = () => {
       if (num.value !== "") {
+        if (fine) {
+          range.min = min;
+          range.max = max;
+        }
         range.value = num.value;
         group[k] = +range.value;
+        windowZ();
       }
       sync();
       changed();
@@ -469,6 +496,7 @@ function show(g) {
 for (const [k, [title]] of Object.entries(presets))
   $("preset").add(new Option(title, k));
 function loadUI() {
+  $("roomPage").href = cutMode ? "#cutaway" : "#room";
   document.body.classList.toggle("section", inCave);
   document.body.classList.toggle("arranging", arranging);
   $("example").hidden = !inCave || arranging;
@@ -515,8 +543,8 @@ function loadUI() {
   if (arranging) {
     $("serial").textContent = "ROOM / 003";
     $("save").lastChild.textContent = "保存房间";
-    $("reset").title = "恢复第一室";
-    $("restore").disabled = !load("roomSave4", readScene);
+    $("reset").title = cutMode ? "恢复四面围合" : "恢复第一室";
+    $("restore").disabled = !load(slot(), readScene);
     $("saveNote").textContent = "房间自动暂存 · 导出包含所有已放置素材";
     $("copy").title = "复制完整房间";
     $("switchPage").href = "#cave";
@@ -527,7 +555,13 @@ function loadUI() {
   changed();
 }
 window.addEventListener("hashchange", () => {
-  arranging = location.hash === "#room";
+  const mode = location.hash === "#cutaway";
+  arranging = location.hash === "#room" || mode;
+  if (arranging && mode !== cutMode) {
+    cutMode = mode;
+    sceneData = openRoom();
+    stageTab = "object";
+  }
   c = arranging ? sceneData : bench;
   inCave = arranging || location.hash === "#cave";
   loadUI();
@@ -548,7 +582,7 @@ $("reset").onclick = () => {
   if (arranging) {
     if (!confirm("恢复示例房间？当前编排会被替换，已保存的房间不受影响。"))
       return;
-    c = starter();
+    c = cutMode ? enclosure() : starter();
   } else if (inCave) c = sample();
   else r = defaults(r.preset);
   loadUI();
@@ -562,7 +596,7 @@ $("reset").onclick = () => {
 };
 $("save").onclick = () => {
   const ok = arranging
-    ? save("roomSave4", c)
+    ? save(slot(), c)
     : inCave
       ? save("savedSurface2", sectionData())
       : save("baseline");
@@ -579,7 +613,7 @@ $("save").onclick = () => {
 };
 $("restore").onclick = () => {
   if (arranging) {
-    const d = load("roomSave4", readScene);
+    const d = load(slot(), readScene);
     if (d) {
       c = d;
       loadUI();
@@ -776,7 +810,7 @@ $("file").onchange = async () => {
       sceneData = next;
       c = next;
       arranging = inCave = true;
-      location.hash = "#room";
+      location.hash = cutMode ? "#cutaway" : "#room";
       loadUI();
       notify("已载入房间与素材");
       return;
@@ -857,6 +891,11 @@ function panel() {
   };
   function focus(o) {
     const d = o.shape || o.rock.shape;
+    const m = matrix(o).elements;
+    const extent = (i) =>
+      Math.abs(m[i]) * d.width +
+      Math.abs(m[i + 4]) * d.height +
+      Math.abs(m[i + 8]) * d.depth;
     c.view.x = o.x;
     c.view.y = o.y;
     const v = frame(
@@ -867,8 +906,7 @@ function panel() {
       0.05,
       Math.min(
         5,
-        Math.floor((80 * Math.min(v.w / d.width, v.h / d.height)) / o.scale) /
-          100,
+        Math.floor(80 * Math.min(v.w / extent(0), v.h / extent(1))) / 100,
       ),
     );
   }
@@ -889,7 +927,20 @@ function panel() {
       button(
         line,
         "放入",
-        () => place(instance(a, c.view.x, c.view.y, 3)),
+        () =>
+          place(
+            instance(
+              a,
+              c.view.x,
+              c.view.y,
+              c.cut.enabled
+                ? Math.max(
+                    -150,
+                    Math.min(150, Math.floor(c.cut.z * 10) / 10 - 0.5),
+                  )
+                : 3,
+            ),
+          ),
         "primary",
       );
       if (i >= 0)
@@ -925,6 +976,29 @@ function panel() {
         show(tab);
       }
     });
+    const tools = node(root, "div", "", "objectActions");
+    button(tools, cutMode ? "切回第一室" : "四面围合示例", () => {
+      location.hash = cutMode ? "#room" : "#cutaway";
+    });
+    const toggle = button(
+      tools,
+      c.cut.enabled ? "黑色剖切 · 开" : "黑色剖切 · 关",
+      () => {
+        c.cut.enabled = !c.cut.enabled;
+        show(tab);
+      },
+      c.cut.enabled ? "primary" : "",
+    );
+    toggle.setAttribute("aria-pressed", c.cut.enabled);
+    if (c.cut.enabled) {
+      field("z", ["剖切深度", -250, 250, 0.05, "m"], c.cut);
+      node(
+        root,
+        "p",
+        "全室共用切面。向左拖，剖得更深。岩体完全越过切面后会消失。",
+        "subnote",
+      );
+    }
     if (!c.items.length) {
       node(root, "p", "房间为空。请从素材库放入切面或石块。", "subnote");
       return;
@@ -964,6 +1038,15 @@ function panel() {
     const itemSize = node(root, "p", size(o), "subnote");
     itemSize.id = "itemSize";
     itemSize.update = () => (itemSize.textContent = size(o));
+    const presets = node(root, "div", "", "directions");
+    directions.forEach((name, i) =>
+      button(presets, "朝" + name, () => {
+        const scroll = $("scroll").scrollTop;
+        orient(o, i);
+        show(tab);
+        $("scroll").scrollTop = scroll;
+      }),
+    );
     for (const [k, v] of Object.entries(transform)) field(k, v);
     node(
       root,

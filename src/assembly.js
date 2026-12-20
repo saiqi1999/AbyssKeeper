@@ -1,3 +1,4 @@
+import { slice } from "./slice.js";
 import * as T from "three";
 import { room, caveDefaults, readCave, surface, names } from "./layout.js";
 import { defaults, readRules } from "./settings.js";
@@ -54,7 +55,17 @@ export function builtins() {
   ];
 }
 export function instance(a, x = 0, y = 0, z = 0, scale = 1, angle = 0) {
-  return { ...clone(a), x, y, z, scale, angle, hidden: false };
+  return {
+    ...clone(a),
+    x,
+    y,
+    z,
+    scale,
+    angle,
+    pitch: 0,
+    yaw: 0,
+    hidden: false,
+  };
 }
 export function starter() {
   const [hall, floor, roof, block, slab, spike] = builtins();
@@ -71,7 +82,7 @@ export function starter() {
   items.forEach((o, i) => {
     if (i) o.shape.seed += i * 133;
   });
-  return { ...sample(), items, selected: 3 };
+  return { ...sample(), items, cut: { enabled: false, z: 2 }, selected: 3 };
 }
 export function readAsset(o) {
   if (!o || typeof o.name !== "string" || o.name.length > 64)
@@ -87,7 +98,9 @@ export const transform = {
   y: ["垂直位置", -150, 150, 0.1, "m"],
   z: ["前后位置", -150, 150, 0.1, "m"],
   scale: ["等比缩放", 0.05, 10, 0.01, "×"],
-  angle: ["旋转", -180, 180, 1, "°"],
+  pitch: ["俯仰 X", -180, 180, 1, "°"],
+  yaw: ["转向 Y", -180, 180, 1, "°"],
+  angle: ["平转 Z", -180, 180, 1, "°"],
 };
 export function readScene(s) {
   if (
@@ -102,13 +115,26 @@ export function readScene(s) {
     const obj = instance(readAsset(o));
     obj.hidden = !!o.hidden;
     for (const [k, [, min, max]] of Object.entries(transform)) {
+      if ((k === "pitch" || k === "yaw") && o[k] === undefined) continue;
       if (!Number.isFinite(o[k]) || o[k] < min || o[k] > max)
         throw Error("物体位置无效");
       obj[k] = o[k];
     }
     return obj;
   });
-  return { ...readCave(s), items, selected: s.selected };
+  const cut = s.cut ?? { enabled: false, z: 2 };
+  if (
+    typeof cut.enabled !== "boolean" ||
+    !Number.isFinite(cut.z) ||
+    Math.abs(cut.z) > 250
+  )
+    throw Error("剖切设置无效");
+  return {
+    ...readCave(s),
+    items,
+    selected: s.selected,
+    cut: { enabled: cut.enabled, z: cut.z },
+  };
 }
 const cache = new WeakMap();
 export function geometry(o) {
@@ -125,13 +151,19 @@ export function geometry(o) {
 }
 export function matrix(o) {
   return new T.Matrix4()
-    .makeRotationZ((o.angle * Math.PI) / 180)
+    .makeRotationFromEuler(
+      new T.Euler(
+        ...[o.pitch || 0, o.yaw || 0, o.angle].map(T.MathUtils.degToRad),
+        "ZYX",
+      ),
+    )
     .scale(new T.Vector3().setScalar(o.scale))
     .setPosition(o.x, o.y, o.z);
 }
 export function pick(c, x, y) {
   const ray = new T.Raycaster(
-    new T.Vector3(x, y, 2000),
+    // Avoid exact shared edges on axis-aligned section strips.
+    new T.Vector3(x + 1e-7, y + 1e-7, 2000),
     new T.Vector3(0, 0, -1),
   );
   const mesh = new T.Mesh();
@@ -139,7 +171,7 @@ export function pick(c, x, y) {
     id = -1;
   c.items.forEach((o, i) => {
     if (o.hidden) return;
-    mesh.geometry = geometry(o);
+    mesh.geometry = visibleGeometry(o, c);
     mesh.matrixWorld.copy(matrix(o));
     const hit = ray.intersectObject(mesh, false)[0];
     if (hit && hit.distance < closest) {
@@ -149,4 +181,66 @@ export function pick(c, x, y) {
   });
   mesh.material.dispose();
   return id;
+}
+
+const sliced = new WeakMap();
+export function visibleGeometry(o, c) {
+  const src = geometry(o);
+  if (!c.cut?.enabled) return src;
+  const key = [o.angle, o.pitch, o.yaw, o.scale, o.z, c.cut.z].join();
+  let hit = sliced.get(o);
+  if (hit?.key !== key) {
+    const g = slice(src, matrix(o), c.cut.z);
+    if (hit && hit.g !== src) hit.g.dispose();
+    hit = { key, g };
+    sliced.set(o, hit);
+  }
+  return hit.g;
+}
+export const directions = ["前", "后", "左", "右", "上", "下"];
+export function orient(o, i) {
+  const base = o.shape?.form === 5 ? 90 : o.shape?.form === 6 ? -90 : 0;
+  const [pitch, yaw] = [
+    [base, 0],
+    [base, 180],
+    [base, -90],
+    [base, 90],
+    [base - 90, 0],
+    [base + 90, 0],
+  ][i];
+  Object.assign(o, { pitch, yaw, angle: 0 });
+}
+export function enclosure() {
+  const s = sample();
+  const panel = (name, x, y, angle, width, height, seed, tilt) => {
+    const shape = {
+      ...room(5),
+      width,
+      height,
+      depth: 5,
+      seed,
+      count: 32,
+      levels: 7,
+      lean: 0,
+      taper: 10,
+      rough: 49,
+    };
+    return {
+      ...instance(asset(name, defaults("slate"), shape), x, y, 0, 1, angle),
+      pitch: tilt,
+    };
+  };
+  const items = [
+    panel("地面 · 朝上", 0, -6.7, 0, 28, 8, 50269, -26),
+    panel("拱顶 · 朝下", 0, 6.9, 180, 28, 8, 58581, -26),
+    panel("左壁 · 朝右", -9.1, 0, -90, 22, 8, 14725, -26),
+    panel("右壁 · 朝左", 9.1, 0, 90, 22, 8, 31064, -26),
+  ];
+  return {
+    ...s,
+    items,
+    selected: 0,
+    cut: { enabled: true, z: 1.35 },
+    view: { ...s.view, x: 0, y: 0, zoom: 0.91 },
+  };
 }

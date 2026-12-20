@@ -1,4 +1,4 @@
-import { geometry, matrix } from "./assembly.js";
+import { visibleGeometry, matrix } from "./assembly.js";
 // Software preview for WebViews without WebGL 2. Project the same meshes into
 // a small depth buffer. Lighting is approximate and has no shadow maps.
 import * as T from "three";
@@ -109,7 +109,7 @@ export function fallback(canvas) {
         top = rgb(rule.color.upper),
         bottom = rgb(rule.color.lower),
         mineral = rgb(rule.color.mineral);
-      const geo = o ? geometry(o) : c ? geoC : single,
+      const geo = o ? visibleGeometry(o, c) : c ? geoC : single,
         mat = o
           ? matrix(o)
           : new T.Matrix4().makeRotationY(c ? 0 : (s.rotation * Math.PI) / 180);
@@ -159,6 +159,10 @@ export function fallback(canvas) {
             const zz = A.z + D.z * u + E.z * v;
             if (zz <= buffer[k]) continue;
             buffer[k] = zz;
+            if (j >= geo.userData.capStart) {
+              data[idx] = data[idx + 1] = data[idx + 2] = 0;
+              continue;
+            }
             let red = 0,
               green = 0,
               blue = 0,

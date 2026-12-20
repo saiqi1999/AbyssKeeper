@@ -1,4 +1,4 @@
-import { geometry, matrix } from "./assembly.js";
+import { visibleGeometry, matrix } from "./assembly.js";
 import * as T from "three";
 import { frame, surface } from "./layout.js";
 import { layerRock } from "./stone.js";
@@ -131,6 +131,11 @@ export function makeChamber(renderer) {
   texture.colorSpace = T.SRGBColorSpace;
   scene.background = texture;
   scene.add(mesh, base);
+  const black = new T.MeshBasicMaterial({
+    color: 0,
+    toneMapped: false,
+    fog: false,
+  });
   const objects = new Map();
   let key = "",
     skyKey = "",
@@ -150,22 +155,30 @@ export function makeChamber(renderer) {
       if (!wanted.has(o)) {
         scene.remove(m);
         m.geometry.dispose();
-        m.material.dispose();
+        m.userData.rock.dispose();
         objects.delete(o);
       }
     if (c.items)
       for (let o of c.items) {
         let m = objects.get(o);
+        const g = visibleGeometry(o, c);
         if (!m) {
           const material = new T.MeshStandardMaterial({ flatShading: true });
           layerRock(material)(o.rock);
-          m = new T.Mesh(geometry(o), material);
+          m = new T.Mesh(g, material);
+          m.userData.rock = material;
+          m.userData.materials = [material, black];
           m.matrixAutoUpdate = false;
           m.castShadow = m.receiveShadow = true;
           scene.add(m);
           objects.set(o, m);
         }
-        m.visible = !o.hidden;
+        if (m.geometry !== g) {
+          m.geometry.dispose();
+          m.geometry = g;
+        }
+        m.material = g.groups.length ? m.userData.materials : m.userData.rock;
+        m.visible = !o.hidden && g.attributes.position.count > 0;
         m.matrix.copy(matrix(o));
         m.matrixWorldNeedsUpdate = true;
       }
