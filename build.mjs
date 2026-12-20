@@ -5,6 +5,7 @@ const read = (name) => readFileSync(name, "utf8");
 const js = (
   await build({
     entryPoints: ["src/main.js"],
+    loader: { ".html": "text", ".css": "text" },
     bundle: true,
     minify: true,
     write: false,

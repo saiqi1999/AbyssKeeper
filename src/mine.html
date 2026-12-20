@@ -1,0 +1,19 @@
+<div class="mine-shell">
+ <div class="mine-top">
+   <div class="mine-brand"><svg width="36" height="42" viewBox="0 0 36 42" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 2 34 11 31 29 18 39 5 29 2 11Z M2 11 13 15 18 39 23 15 34 11 M13 15 18 2 23 15 M7 16 18 24 29 16 M7 22 18 30 29 22"/></svg><div><b>ABYSS KEEPER</b><small>深渊管理人</small></div></div>
+   <div class="resources"><span><i class="minerIcon"></i>矿工 <strong id="busy">0/3</strong></span><span><i class="oreIcon"></i>矿石 <strong id="stock">0</strong></span></div>
+   <div class="mine-controls"><button id="pause" aria-label="暂停">Ⅱ</button><button id="speed" aria-label="切换倍速">1×</button><button id="restart" aria-label="重新开采">↻</button></div>
+ </div>
+ <div class="mine-screen">
+ <div class="mine-world">
+ <canvas id="game" width="1600" height="800" aria-label="矿洞横截面"></canvas>
+ <div id="targets"></div>
+ <div class="m-title"><small>STRATUM &nbsp; 01</small><h1>裂岩矿厅</h1><span id="rooms">双室 · 尚未连通</span></div>
+ <div id="mine-msg" role="status">正在开凿矿道…</div>
+ </div></div>
+ <div class="mine-bottom">
+ <span class="m-dot"></span><span id="guide">点击晶矿派工，点击中央岩墙打通两室</span>
+ <a href="#worker">工匠工坊 ↗</a>
+ </div>
+</div>
+<dialog id="again"><p>重新开采这座矿厅？本轮进度将清空。</p><form method="dialog"><button>取消</button><button class="primary" value="restart">重新开采</button></form></dialog>

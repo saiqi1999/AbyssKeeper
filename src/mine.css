@@ -1,0 +1,324 @@
+body.mining {
+  background: #080b11;
+  color: #eee9dd;
+  overflow: auto;
+  --accent: #eac78a;
+}
+.mine-shell {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  max-width: 1800px;
+  margin: auto;
+}
+.mine-top,
+.mine-bottom,
+.mine-controls,
+.resources,
+.resources span,
+.mine-brand {
+  display: flex;
+  align-items: center;
+}
+.mine-top,
+.mine-bottom {
+  justify-content: space-between;
+  padding: 0 clamp(12px, 3vw, 55px);
+  background: #11151c;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.mine-top {
+  height: 70px;
+  border-bottom: 1px solid #313541;
+}
+.mine-brand {
+  color: var(--accent);
+  gap: 12px;
+  font:
+    16px Georgia,
+    serif;
+  letter-spacing: 2px;
+}
+.mine-brand small,
+.m-title small {
+  display: block;
+  font: 10px var(--mono);
+  letter-spacing: 4px;
+  color: #c09964;
+  margin-top: 4px;
+}
+.resources {
+  gap: clamp(18px, 4vw, 65px);
+  font-size: 13px;
+  color: #abb4c0;
+}
+.resources span {
+  gap: 10px;
+  white-space: nowrap;
+}
+.resources strong {
+  font: 600 19px var(--mono);
+  color: #f8efdb;
+}
+.oreIcon {
+  display: inline-block;
+  width: 16px;
+  height: 21px;
+  clip-path: polygon(50% 0, 100% 35%, 82% 83%, 50% 100%, 16% 80%, 0 36%);
+  background: conic-gradient(from 40deg, #fff5b8, #cc6e2a, #ffb94d, #fff5b8);
+}
+.minerIcon {
+  width: 21px;
+  height: 23px;
+  border-radius: 50% 50% 35% 35%;
+  background:
+    radial-gradient(ellipse 2px 4px at 35% 64%, cyan 80%, transparent),
+    radial-gradient(ellipse 2px 4px at 66% 64%, cyan 80%, transparent),
+    radial-gradient(ellipse at 50% 66%, #080e1a 50%, #49618e 54%);
+}
+.mine-controls {
+  gap: 6px;
+}
+.mine-controls button {
+  background: #191f29;
+  border: 1px solid #374050;
+  color: #f5dab0;
+  font: 600 16px var(--mono);
+  padding: 0;
+  width: 43px;
+}
+.mine-controls #restart {
+  font: 24px system-ui;
+}
+.mine-screen {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  min-height: 0;
+  overflow: hidden;
+  background: #000;
+}
+.mine-world {
+  width: min(100cqw, 200cqh);
+  aspect-ratio: 2;
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+}
+#game,
+#targets {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.m-title {
+  position: absolute;
+  top: 4%;
+  left: 4%;
+  pointer-events: none;
+  text-shadow:
+    0 2px 6px #000,
+    0 0 15px #000;
+}
+.m-title h1 {
+  font: 600 clamp(16px, 2.3cqw, 34px) serif;
+  margin: 5px 0;
+  letter-spacing: 0.15em;
+}
+.m-title span {
+  font-size: clamp(10px, 1.1cqw, 15px);
+  color: #c5cbd3;
+}
+.mine-bottom {
+  height: 54px;
+  border-top: 1px solid #303744;
+  font-size: 14px;
+  color: #c8d1db;
+}
+.mine-bottom a {
+  margin-left: auto;
+  color: var(--accent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.m-dot {
+  height: 7px;
+  width: 7px;
+  background: #72eee1;
+  box-shadow: 0 0 10px #2bc6bf;
+  border-radius: 100%;
+}
+#mine-msg {
+  position: absolute;
+  bottom: 5%;
+  width: 100%;
+  text-align: center;
+  color: #ffdb9f;
+  pointer-events: none;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 6px black;
+}
+#targets button {
+  position: absolute;
+  background: none;
+  border: none;
+  padding: 0;
+  display: block;
+  touch-action: manipulation;
+  outline-offset: 2px;
+  transform: translateX(-50%);
+  border-radius: 18px;
+  min-width: 40px;
+}
+#targets button span {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  font: 600 clamp(10px, 1.1cqw, 15px) system-ui;
+  color: var(--color);
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--color) 44%, transparent);
+  background: #090e19df;
+  border-radius: 5px;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px #0a0a1340;
+}
+#targets button span:after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: calc(50% - 4px);
+  border: 4px solid transparent;
+  border-top: 5px solid var(--color);
+}
+#targets button:hover span,
+#targets button:focus-visible span,
+#targets button.active span {
+  border-color: var(--color);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--color) 36%, transparent);
+}
+#targets button.locked span {
+  color: #c0c4ce;
+  border-color: #8997ad55;
+}
+#targets button.wall span {
+  top: 41%;
+}
+#targets button.active span {
+  background: linear-gradient(
+    90deg,
+    #454437 var(--progress),
+    #0c1019 var(--progress)
+  );
+}
+#again {
+  padding: 24px;
+  background: #141a25;
+  border: 1px solid #665337;
+  border-radius: 10px;
+}
+#again form {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+#again::backdrop {
+  background: #0009;
+}
+@media (max-width: 760px), (max-height: 510px) {
+  .mine-top {
+    height: 46px;
+  }
+  .mine-bottom {
+    height: 36px;
+    font-size: 12px;
+  }
+  .mine-brand b {
+    font-size: 12px;
+  }
+  .mine-brand svg {
+    width: 23px;
+  }
+  .mine-brand small {
+    display: none;
+  }
+  .resources {
+    font-size: 12px;
+  }
+  .resources span {
+    gap: 5px;
+  }
+  .resources strong {
+    font-size: 15px;
+  }
+  .mine-controls button {
+    width: 34px;
+    height: 30px;
+    font-size: 14px;
+  }
+  .m-title small {
+    display: none;
+  }
+  .m-title h1 {
+    margin: 0;
+  }
+  .m-title {
+    top: 2%;
+  }
+  #targets button span {
+    padding: 2px 6px;
+  }
+  #mine-msg {
+    font-size: 12px;
+  }
+}
+@media (max-width: 580px) {
+  .mine-brand div {
+    display: none;
+  }
+  .mine-top,
+  .mine-bottom {
+    padding: 0 7px;
+    gap: 5px;
+  }
+  .resources {
+    gap: 10px;
+  }
+  .mine-bottom {
+    font-size: 11px;
+  }
+  .m-dot {
+    display: none;
+  }
+}
+@media (orientation: portrait) {
+  .mine-screen {
+    overflow-x: auto;
+    display: block;
+    align-content: center;
+    scrollbar-color: #836b46 #14191f;
+  }
+  .mine-world {
+    width: max(100vw, min(165vw, 140cqh));
+  }
+  .mine-bottom {
+    height: 56px;
+  }
+  .mine-top {
+    height: 58px;
+  }
+  .mine-screen:before {
+    content: "横屏可看全景 · 左右滑动查看矿室";
+    position: absolute;
+    top: 13%;
+    width: 100%;
+    text-align: center;
+    color: #8a96a7;
+    font-size: 12px;
+  }
+}

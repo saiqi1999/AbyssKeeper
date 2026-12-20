@@ -542,7 +542,7 @@ export function workerGeometry({ worker: w }) {
       1,
     );
     if (i < 0 && g.tool) {
-      const m = frame(hand, 0, 0, 0, 52, 0, 27).scale(
+      const m = frame(hand, 0, 0, 0, w.grip ?? 52, 0, 27).scale(
         new V().setScalar(g.tool * 0.01),
       );
       band(m, 0.062, 0.8, 0.037, 0.037, "leather", 1, 8);
@@ -591,12 +591,14 @@ export function workerGeometry({ worker: w }) {
     mesh.setAttribute(key, new T.Float32BufferAttribute(data, n));
   mesh.userData.crystal = true;
   mesh.computeVertexNormals();
+  if(w.grip!=null){mesh.computeBoundingBox();mesh.userData.hip=mesh.boundingBox.getCenter(new V()).negate()}
   mesh.center();
   mesh.computeBoundingBox();
   const scale =
     s.height /
     (H + 0.009 + R * (peak + 0.07) + L * 0.96 + 0.0895 * s.boots * 0.01 * B);
   mesh.scale(scale, scale, scale);
+  mesh.userData.hip?.multiplyScalar(scale)
   return mesh;
 }
 export function workerMaterial(w) {

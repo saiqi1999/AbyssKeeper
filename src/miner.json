@@ -1,0 +1,67 @@
+{
+  "format": "abyss-keeper/worker-1",
+  "worker": {
+    "shape": {
+      "height": 1.59,
+      "head": 150,
+      "shoulder": 100,
+      "body": 60,
+      "arm": 100,
+      "leg": 104,
+      "bulk": 113,
+      "hands": 127,
+      "boots": 116
+    },
+    "gear": {
+      "hood": 160,
+      "tail": 120,
+      "eyes": 160,
+      "gap": 118,
+      "cape": 107,
+      "apron": 140,
+      "pack": 150,
+      "tool": 150,
+      "bottle": 155
+    },
+    "pose": {
+      "turn": -19,
+      "nod": 15,
+      "bend": 5,
+      "spread": 0,
+      "left": -55,
+      "right": 25,
+      "el": 20,
+      "er": 22,
+      "sl": 28,
+      "sr": -13,
+      "kl": 4,
+      "kr": 61
+    },
+    "material": {
+      "roughness": 1,
+      "leather": 0.84,
+      "metalness": 0.72,
+      "polish": 0.32,
+      "glow": 5.35,
+      "contrast": 71
+    },
+    "color": {
+      "hood": "#061036",
+      "body": "#29263e",
+      "scarf": "#808080",
+      "leather": "#878787",
+      "metal": "#544224",
+      "iron": "#8ba6bc",
+      "edge": "#00ffff",
+      "mask": "#000000"
+    },
+    "camera": {
+      "rotation": 90,
+      "pitch": 0,
+      "zoom": 1.26,
+      "light": 193,
+      "hue": "#ffe2c0",
+      "dark": "#101828"
+    }
+  }
+}

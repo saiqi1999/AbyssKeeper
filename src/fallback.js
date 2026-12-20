@@ -48,7 +48,7 @@ export function fallback(canvas) {
       geoC = key ? surface(c.room) : null;
       landKey = key;
     }
-    if (c) sky(ctx, W, H, c, r);
+    if(c?.transparent)ctx.clearRect(0,0,W,H);else if (c) sky(ctx, W, H, c, r);
     else {
       ctx.fillStyle = mode === "plain" ? "#202733" : "#101a27";
       ctx.fillRect(0, 0, W, H);
@@ -164,7 +164,7 @@ export function fallback(canvas) {
               (gem?.material.clear === 100 && !(j >= geo.userData.capStart))
             )
               continue;
-            buffer[k] = zz;
+            buffer[k] = zz;if(c?.transparent)data[idx+3]=255;
             if (j >= geo.userData.capStart) {
               data[idx] = data[idx + 1] = data[idx + 2] = 0;
               continue;

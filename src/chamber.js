@@ -152,6 +152,7 @@ export function makeChamber(renderer) {
     cam.position.set(f.x, f.y, 2000);
     cam.updateProjectionMatrix();
     mesh.visible = !c.items;
+    scene.background = c.transparent ? null : texture;
     const wanted = new Set(c.items || []);
     for (let [o, m] of objects)
       if (!wanted.has(o)) {

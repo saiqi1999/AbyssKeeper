@@ -1,3 +1,4 @@
+import miner from "./miner.json" with { type: "json" };
 import { workerGLB } from "./worker-glb.js";
 import {
   workerDefault,
@@ -36,6 +37,11 @@ import { stage } from "./stage.js";
 
 import { caveGroups, readCave, frame, names, room, lamp } from "./layout.js";
 import { fallback } from "./fallback.js";
+import {play} from "./mine.js";
+const mining=location.hash==="#mine";
+window.addEventListener("hashchange",()=>{if((location.hash==="#mine")!==mining)location.reload()});
+if(mining)play();else workshop();
+function workshop(){
 const $ = (id) => document.getElementById(id);
 const icons = {
   room: "M2 19V9l5-5h9l6 5v10H2ZM5 19v-5l4-5h6l4 5v5",
@@ -696,6 +702,7 @@ function loadUI() {
   $("preset").replaceChildren();
   if (puppet()) {
     $("preset").add(new Option("装束预设", ""));
+    $("preset").add(new Option("原型矿工", "miner"));
     for (const k of Object.keys(outfits)) $("preset").add(new Option(k, k));
   } else if (gemPage) {
     $("preset").add(new Option("选择配色", ""));
@@ -779,6 +786,7 @@ function loadUI() {
   }
   if (puppet()) {
     $("preset").value =
+      worker.color.hood === miner.worker.color.hood ? "miner" :
       Object.keys(outfits).find(
         (k) =>
           JSON.stringify(workerDefault(k).color) ===
@@ -824,6 +832,7 @@ function loadUI() {
   changed();
 }
 window.addEventListener("hashchange", () => {
+  if(location.hash==="#mine")return;
   const gemPageBefore = gemPage;
   gemPage = gemRoute();
   gemTab = cluster() ? "cluster" : "shape";
@@ -840,7 +849,8 @@ window.addEventListener("hashchange", () => {
 });
 $("preset").onchange = () => {
   if (puppet()) {
-    if ($("preset").value) {
+    if ($("preset").value === "miner") worker = readWorker(miner.worker);
+    else if ($("preset").value) {
       const { gear, color } = workerDefault($("preset").value);
       Object.assign(worker, { gear, color });
     }
@@ -1475,3 +1485,4 @@ save("visited", true);
 $("hallPlate").addEventListener("load", refresh);
 loadUI();
 new ResizeObserver(refresh).observe(canvas);
+}
