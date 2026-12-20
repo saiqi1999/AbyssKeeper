@@ -3,6 +3,7 @@ import { stage } from "./stage.js";
 
 const $ = (id) => document.getElementById(id);
 const icons = {
+  copy: "M8 8h13v13H8ZM4 16H3V3h13v1",
   up: "M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5",
   down: "M12 3v13m-5-5 5 5 5-5M4 15v5h16v-5",
   mesh: "M12 2 22 8v9l-10 5-10-5V8ZM2 8l10 5 10-5M12 13v9M12 2v11M2 17l10-4 10 4",
@@ -285,9 +286,28 @@ $("shot").onclick = () => {
       : notify("无法输出图片"),
   );
 };
+const parameterText = () => JSON.stringify(r, null, 2) + "\n";
+function selectParameters() {
+  const field = $("parameters");
+  field.focus();
+  field.select();
+  field.setSelectionRange(0, field.value.length);
+}
+$("selectAll").onclick = selectParameters;
+$("copy").onclick = async () => {
+  const text = parameterText();
+  try {
+    await navigator.clipboard.writeText(text);
+    notify("参数已复制，可粘贴到聊天框");
+  } catch {
+    $("parameters").value = text;
+    $("manual").showModal();
+    selectParameters();
+  }
+};
 $("export").onclick = () =>
   download(
-    new Blob([JSON.stringify(r, null, 2) + "\n"], { type: "application/json" }),
+    new Blob([parameterText()], { type: "application/json" }),
     "rules.json",
   );
 $("import").onclick = () => $("file").click();

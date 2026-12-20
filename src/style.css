@@ -460,7 +460,40 @@ input[type="color"]::-webkit-color-swatch {
   margin-bottom: 11px;
 }
 .buttons {
-  gap: 10px;
+  gap: 6px;
+  container-type: inline-size;
+}
+.buttons button {
+  padding-inline: 8px;
+}
+@container (max-width: 317px) {
+  .buttons button svg { display: none; }
+  .buttons button { padding-inline: 5px; }
+}
+#manual {
+  width: min(90vw, 460px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  padding: 20px;
+}
+#manual::backdrop { background: #030609ad; }
+#manual p { color: var(--sub); }
+#manual textarea {
+  width: 100%;
+  height: min(35dvh, 290px);
+  padding: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font: 16px/1.45 var(--mono);
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+#manual form {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 12px;
 }
 #save {
   flex: 1;

@@ -52,10 +52,17 @@
       <div class="buttons">
         <button id="restore" data-icon="undo">读取</button>
         <button id="save" data-icon="save">保存本机基准</button>
+        <button id="copy" class="primary" data-icon="copy" title="复制当前五组参数">复制参数</button>
       </div>
     </div>
   </aside>
 </main>
+<dialog id="manual" aria-labelledby="copyTitle">
+  <strong id="copyTitle">复制当前参数</strong>
+  <p>浏览器未允许直接写入剪贴板。长按下方文本，选择「全选」后复制。</p>
+  <textarea id="parameters" aria-label="当前岩样参数" readonly spellcheck="false"></textarea>
+  <form method="dialog"><button type="button" id="selectAll">全选参数</button><button class="primary">关闭</button></form>
+</dialog>
 <output id="toast" role="status"></output>
 <script>/* BUNDLE */</script>
 </body>
