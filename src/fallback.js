@@ -189,6 +189,24 @@ export function fallback(canvas) {
               blue += q * L.col[2];
               spec += q * Math.pow(angle, 8);
             }
+            if (o?.worker) {
+              const kind = shade.getX(j) % 4,
+                mat = o.worker.material;
+              const rough = [mat.roughness, mat.leather, mat.polish, 1][kind];
+              for (let n = 0; n < 3; n++) {
+                const pigment = rockP.array[3 * j + n],
+                  light = [red, green, blue][n] / 255;
+                const metal = kind === 2 ? mat.metalness : 0;
+                const b =
+                  pigment *
+                    (ambient * 0.83 +
+                      light * (1 - metal * 0.35) +
+                      (kind === 3 ? mat.glow : 0)) +
+                  (1 - rough) * spec * (0.05 + metal * 0.45);
+                data[idx + n] = 255 * Math.pow(b / (0.68 + b), 0.48);
+              }
+              continue;
+            }
             if (gem) {
               const mat = gem.material,
                 F = rockP.array,

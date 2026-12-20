@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101418">
-<title>岩样工坊 · Abyss Keeper</title>
+<title>美术工坊 · Abyss Keeper</title>
 <style>/* STYLES */</style>
 </head>
 <body>
@@ -15,7 +15,7 @@
   </div>
   <div class="pages" aria-label="工作视图">
     <a href="#rock" id="rockPage">岩样工坊</a>
-    <a href="#cave" id="cavePage">洞穴切面</a><a href="#crystal" id="crystalPage">单晶</a><a href="#cluster" id="clusterPage">晶簇</a><a id="roomPage" href="#room">房间编排</a>
+    <a href="#cave" id="cavePage">洞穴切面</a><a href="#crystal" id="crystalPage">单晶</a><a href="#cluster" id="clusterPage">晶簇</a><a href="#worker" id="workerPage">影子工匠</a><a id="roomPage" href="#room">房间编排</a>
   </div>
   <div class="actions">
     <button id="import" title="从 JSON 导入规则" data-icon="up">导入<span>规则</span></button>
@@ -34,6 +34,7 @@
         <div id="stats"></div>
       </div>
       <div class="overlay">
+        <button id="glb" hidden title="导出静态分件模型" aria-label="导出 GLB">GLB</button>
         <button data-icon="mesh" id="wire" title="显示切面边缘" aria-label="显示切面边缘" aria-pressed="false"></button>
         <button data-icon="pic" id="shot" title="保存无界面 PNG" aria-label="保存无界面 PNG"></button>
       </div>

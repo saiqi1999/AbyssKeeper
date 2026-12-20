@@ -1,5 +1,7 @@
 # Abyss Keeper · 深渊管理人
 
+[开发路线图](ROADMAP.md) · [影子工匠工坊](https://abyss-keeper-rocks-1999.appealingwombat8.chatgpt.site/#worker)
+
 > 镇上第一口钟，为什么埋在井底？
 
 单人双面模拟经营游戏。你既是地表的镇长，也是井下的深渊管理人。镇上需要有人带回遗物，才能吸引更多人安家。井下需要探洞者留下的灵魂和材料，才能唤醒影子工匠，抵达下一层。
@@ -168,3 +170,14 @@ npm test
 [几何与材质](src/stone.js) · [布景与级联阴影](src/stage.js) · [规则范围与校验](src/settings.js) · [交互](src/main.js) · [测试](tests/rock.mjs)
 
 `npm run build` 将项目脚本、样式和 Three.js 打成单文件。请编辑 `src/` 下的源码。Three.js 的 MIT 许可随构建产物内嵌。
+
+## 影子工匠 · 静态分件
+
+![暮紫矿工 · 软件渲染预览](docs/art/shadow-artisan.png)
+
+打开 `#worker`。形体和镜头页提供正面、侧面、背面与斜侧视图。姿势页可以逐个调整肩、肘、髋、膝和头部。装束预设仅切换装备与配色，身高以站立时的靴底至帽顶计算。极端参数可能出现穿插。
+
+- 「存为素材」保存独立版本。「去房间试摆」可直接放入当前工匠。已放入房间的实例保留原有造型。
+- 导出 JSON 可回到工坊调参。GLB 保存当前静态分件、颜色和材质，以米为单位，最低点对齐地面。工坊预览的相机、灯光与房间位置不写入模型。未绑定骨骼，无物理和动作数据。
+- 基础六件网格来自 Kenney Blocky Characters 的 [character-a.glb](https://github.com/zees-games/game-fatal-contact/blob/main/avatars/kenney/character-a.glb)，[CC0 1.0 许可记录](https://github.com/zees-games/game-fatal-contact/blob/main/avatars/kenney/LICENSE.txt)。源 Git blob 为 `2e99b78746751b93308d360f3d55e8906824d1c8`。抽取各分件的位置与索引，归一化并合并相同顶点至 `src/kenney-base.json`。未使用原贴图。兜帽、灵火、服饰、工具与静态姿势由本项目生成。
+- 后续人体骨骼参考候选为 [Quaternius Universal Base Characters](https://quaternius.com/packs/universalbasecharacters)，本版未引入该模型。

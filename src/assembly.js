@@ -1,3 +1,4 @@
+import { workerGeometry, workerAsset } from "./worker.js";
 import { crystalGeometry, gemAsset } from "./crystal.js";
 import { slice } from "./slice.js";
 import * as T from "three";
@@ -88,6 +89,7 @@ export function starter() {
 export function readAsset(o) {
   if (!o || typeof o.name !== "string" || o.name.length > 64)
     throw Error("素材名称无效");
+  if (o.worker) return workerAsset(o.name, o.worker);
   if (o.gem) return gemAsset(o.name, o.gem, o.cluster === true);
   return asset(
     o.name,
@@ -142,13 +144,15 @@ const cache = new WeakMap();
 export function geometry(o) {
   if (!cache.has(o)) {
     const s = o.rock.shape;
-    const g = o.gem
-      ? crystalGeometry(o)
-      : o.shape
-        ? surface(o.shape)
-        : stoneGeometry(s)
-            .translate(0, -s.height / 2, 0)
-            .rotateY((s.rotation * Math.PI) / 180);
+    const g = o.worker
+      ? workerGeometry(o)
+      : o.gem
+        ? crystalGeometry(o)
+        : o.shape
+          ? surface(o.shape)
+          : stoneGeometry(s)
+              .translate(0, -s.height / 2, 0)
+              .rotateY((s.rotation * Math.PI) / 180);
     cache.set(o, g);
   }
   return cache.get(o);
@@ -204,7 +208,11 @@ export function visibleGeometry(o, c) {
 export const directions = ["前", "后", "左", "右", "上", "下"];
 export function orient(o, i) {
   const base =
-    o.gem || o.shape?.form === 5 ? 90 : o.shape?.form === 6 ? -90 : 0;
+    o.worker || o.gem || o.shape?.form === 5
+      ? 90
+      : o.shape?.form === 6
+        ? -90
+        : 0;
   const [pitch, yaw] = [
     [base, 0],
     [base, 180],
@@ -251,7 +259,7 @@ export function enclosure() {
 }
 
 export function dimensions(o) {
-  if (!o.gem) return o.shape || o.rock.shape;
+  if (!o.gem && !o.worker) return o.shape || o.rock.shape;
   const v = geometry(o).boundingBox.getSize(new T.Vector3());
   return { width: v.x, height: v.y, depth: v.z };
 }

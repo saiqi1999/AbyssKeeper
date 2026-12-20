@@ -1,3 +1,11 @@
+import { workerGLB } from "./worker-glb.js";
+import {
+  workerDefault,
+  workerAsset,
+  workerGroups,
+  readWorker,
+  outfits,
+} from "./worker.js";
 import {
   groups as crystalGroups,
   fresh,
@@ -95,16 +103,26 @@ const identify = (d) =>
     : d;
 
 const gemRoute = () =>
-  ["#crystal", "#cluster"].includes(location.hash) ? location.hash : "";
+  ["#crystal", "#cluster", "#worker"].includes(location.hash)
+    ? location.hash
+    : "";
 let gemPage = gemRoute(),
   gem = load("gemDraft", readGem) || fresh();
+let worker = load("workerDraft", readWorker) || workerDefault();
+const puppet = () => gemPage === "#worker";
+const edited = () => (puppet() ? worker : gem);
 const cluster = () => gemPage === "#cluster";
 const crystalTabs = () =>
-  Object.fromEntries(
-    Object.entries(crystalGroups).filter(([k]) => cluster() || k !== "cluster"),
-  );
-const gemName = () => (cluster() ? "晶簇" : "单晶");
-const currentGem = (name = gemName()) => gemAsset(name, gem, cluster());
+  puppet()
+    ? workerGroups
+    : Object.fromEntries(
+        Object.entries(crystalGroups).filter(
+          ([k]) => cluster() || k !== "cluster",
+        ),
+      );
+const gemName = () => (puppet() ? "影子工匠" : cluster() ? "晶簇" : "单晶");
+const currentGem = (name = gemName()) =>
+  puppet() ? workerAsset(name, worker) : gemAsset(name, gem, cluster());
 let gemTab = cluster() ? "cluster" : "shape";
 const rooms = {
   "#room": [starter, "scene4", "roomSave4", "第一室"],
@@ -168,12 +186,15 @@ function notify(t) {
 }
 let sampleGem, gemStamp;
 function drawGem() {
+  const gem = edited();
   const stamp = JSON.stringify([
     gemPage,
     gem.shape,
     gem.material,
     gem.color,
     gem.cluster,
+    gem.gear,
+    gem.pose,
   ]);
   if (stamp !== gemStamp) {
     sampleGem = instance(currentGem());
@@ -206,7 +227,7 @@ function drawGem() {
     },
     {
       ...c.lights[1],
-      hue: gem.color.edge,
+      hue: puppet() ? "#9abaff" : gem.color.edge,
       x: 4,
       y: 2,
       z: -3,
@@ -216,13 +237,17 @@ function drawGem() {
   ];
   paint(defaults("slate"), mode, false, c);
   $("markers").replaceChildren();
-  $("title").textContent = cluster()
-    ? "晶簇 · " + gem.cluster.count + " 枚"
-    : "单晶 · " + gem.shape.sides + " 棱";
+  $("title").textContent = puppet()
+    ? "影子工匠"
+    : cluster()
+      ? "晶簇 · " + gem.cluster.count + " 枚"
+      : "单晶 · " + gem.shape.sides + " 棱";
   $("stats").textContent =
     [d.width, d.height, d.depth].map((x) => x.toFixed(2)).join(" × ") + " m";
   $("size").textContent = canvas.width + " × " + canvas.height;
-  $("csm").textContent = "透明度 " + gem.material.clear + "%";
+  $("csm").textContent = puppet()
+    ? "静态分件"
+    : "透明度 " + gem.material.clear + "%";
 }
 function draw() {
   raf = 0;
@@ -323,6 +348,11 @@ function styleLabel(m) {
   );
 }
 function changed() {
+  if (puppet()) {
+    save("workerDraft", worker);
+    refresh();
+    return;
+  }
   if (gemPage) {
     if (tab === "color")
       $("preset").value =
@@ -357,7 +387,7 @@ function field(k, [label, min, max, step, unit], override = null) {
   el.innerHTML = '<label for="' + name + '">' + label + "</label>";
   const group =
     override ||
-    (gemPage && gem[tab]) ||
+    (gemPage && edited()[tab]) ||
     (tab === "object"
       ? c.items[c.selected]
       : tab === "lamp"
@@ -485,6 +515,48 @@ function show(g) {
     t.setAttribute("aria-pressed", t.id === "tab-" + g);
   $("caption").textContent = groups[g][1];
   $("fields").replaceChildren();
+  if (puppet() && ["shape", "pose", "camera"].includes(tab)) {
+    const row = document.createElement("div");
+    row.className = "objectActions";
+    const choices =
+      tab === "pose"
+        ? {
+            站立: {},
+            行走: {
+              sl: 28,
+              sr: -24,
+              kr: 24,
+              left: -24,
+              right: 25,
+              el: 20,
+              er: 22,
+            },
+            俯身: {
+              bend: 36,
+              nod: 15,
+              left: 35,
+              right: 30,
+              kl: 25,
+              kr: 20,
+              el: 12,
+              er: 8,
+            },
+            平举: { spread: 90, left: 0, right: 0, el: 0, er: 0 },
+          }
+        : { 正面: 0, 侧面: 90, 背面: 180, 斜侧: 35 };
+    for (const [name, v] of Object.entries(choices)) {
+      const b = document.createElement("button");
+      b.textContent = name;
+      b.onclick = () => {
+        if (tab === "pose") worker.pose = { ...workerDefault().pose, ...v };
+        else Object.assign(worker.camera, { rotation: v, pitch: 0 });
+        show(tab);
+        changed();
+      };
+      row.append(b);
+    }
+    $("fields").append(row);
+  }
   $("groupReset").hidden = tab === "library" || tab === "object";
   if (tab === "object" || tab === "library") {
     panel();
@@ -579,7 +651,17 @@ function show(g) {
   });
   const help = document.createElement("p");
   help.id = "help";
-  if (gemPage) {
+  if (puppet()) {
+    help.textContent = {
+      shape:
+        "身高以站立时的靴底到帽顶为准。横向拖动旋转，侧面用于检查游戏视角。",
+      gear: "将背包、矿镐、药瓶、披肩或围裙调到 0 即可卸下。",
+      pose: "左右按角色自身区分。仅调整分件姿势，无骨骼、碰撞或动画。",
+      color: "灵火色同步影响眼睛、胸针和药瓶。",
+      material: "布料、皮革与金属分开调节。灵火不会照亮周围物体。",
+      camera: "镜头与灯光仅供工坊预览。放入房间时沿用房间灯光。",
+    }[tab];
+  } else if (gemPage) {
     help.textContent = {
       shape:
         "尖端长度按总高度计算。平顶比例调到 0 可得到尖顶。两个页面共用同一套单晶参数。",
@@ -608,10 +690,14 @@ function show(g) {
 }
 
 function loadUI() {
+  $("glb").hidden = !puppet();
   $("roomPage").href = roomHash;
   document.body.classList.toggle("section", inCave || !!gemPage);
   $("preset").replaceChildren();
-  if (gemPage) {
+  if (puppet()) {
+    $("preset").add(new Option("装束预设", ""));
+    for (const k of Object.keys(outfits)) $("preset").add(new Option(k, k));
+  } else if (gemPage) {
     $("preset").add(new Option("选择配色", ""));
     for (const k of Object.keys(palettes)) $("preset").add(new Option(k, k));
   } else
@@ -624,6 +710,7 @@ function loadUI() {
     ["rockPage", !inCave && !gemPage],
     ["crystalPage", gemPage === "#crystal"],
     ["clusterPage", cluster()],
+    ["workerPage", puppet()],
     ["cavePage", inCave && !arranging],
     ["roomPage", arranging],
   ]) {
@@ -663,13 +750,17 @@ function loadUI() {
     const btn = document.createElement("button");
     btn.innerHTML =
       icon(
-        k === "cluster"
+        k === "gear"
           ? "mesh"
-          : k === "object"
-            ? "mesh"
-            : k === "library"
-              ? "shape"
-              : k,
+          : k === "pose"
+            ? "rotate"
+            : k === "cluster"
+              ? "mesh"
+              : k === "object"
+                ? "mesh"
+                : k === "library"
+                  ? "shape"
+                  : k,
       ) + title;
     btn.id = "tab-" + k;
     btn.onclick = () => show(k);
@@ -685,6 +776,28 @@ function loadUI() {
     $("switchPage").href = "#cave";
     $("switchPage").textContent = "制作素材";
     $("canvas").setAttribute("aria-label", "房间编排，点选并拖动物体");
+  }
+  if (puppet()) {
+    $("preset").value =
+      Object.keys(outfits).find(
+        (k) =>
+          JSON.stringify(workerDefault(k).color) ===
+          JSON.stringify(worker.color),
+      ) || "";
+    $("preset").setAttribute("aria-label", "工匠装束");
+    $("serial").textContent = "ARTISAN  /  01";
+    $("instruction").textContent = "水平拖动旋转";
+    $("canvas").setAttribute("aria-label", "影子工匠静态人形预览");
+    $("switchPage").href = roomHash;
+    $("switchPage").textContent = "去房间试摆 →";
+    $("reset").title = "还原工匠";
+    $("save").lastChild.textContent = "保存工匠";
+    $("saveNote").textContent = "静态分件 · 存为素材可保留多个造型";
+    $("copy").title = "复制工匠参数";
+    $("restore").disabled = !load("workerSaved", readWorker);
+    show(gemTab);
+    changed();
+    return;
   }
   if (gemPage) {
     $("preset").value =
@@ -726,6 +839,14 @@ window.addEventListener("hashchange", () => {
   loadUI();
 });
 $("preset").onchange = () => {
+  if (puppet()) {
+    if ($("preset").value) {
+      const { gear, color } = workerDefault($("preset").value);
+      Object.assign(worker, { gear, color });
+    }
+    loadUI();
+    return;
+  }
   if (gemPage) {
     if ($("preset").value) gem.color = palette($("preset").value);
     loadUI();
@@ -736,7 +857,8 @@ $("preset").onchange = () => {
 };
 $("groupReset").onclick = () => {
   if (gemPage) {
-    gem[tab] = fresh()[tab];
+    if (puppet()) worker[tab] = workerDefault()[tab];
+    else gem[tab] = fresh()[tab];
     loadUI();
     return;
   }
@@ -749,7 +871,8 @@ $("groupReset").onclick = () => {
 };
 $("reset").onclick = () => {
   if (gemPage) {
-    if (cluster()) gem.cluster = fresh().cluster;
+    if (puppet()) worker = workerDefault();
+    else if (cluster()) gem.cluster = fresh().cluster;
     else gem = { ...fresh(), cluster: gem.cluster };
     loadUI();
     return;
@@ -770,18 +893,22 @@ $("reset").onclick = () => {
   );
 };
 $("save").onclick = () => {
-  const ok = gemPage
-    ? save("gemSaved", gem)
-    : arranging
-      ? save(slot(), c)
-      : inCave
-        ? save("savedSurface2", sectionData())
-        : save("baseline");
+  const ok = puppet()
+    ? save("workerSaved", worker)
+    : gemPage
+      ? save("gemSaved", gem)
+      : arranging
+        ? save(slot(), c)
+        : inCave
+          ? save("savedSurface2", sectionData())
+          : save("baseline");
   if (ok) {
     $("restore").disabled = false;
     notify(
       gemPage
-        ? "已保存单晶与晶簇"
+        ? puppet()
+          ? "工匠已保存"
+          : "已保存单晶与晶簇"
         : arranging
           ? "房间已保存"
           : inCave
@@ -792,7 +919,8 @@ $("save").onclick = () => {
 };
 $("restore").onclick = () => {
   if (gemPage) {
-    gem = load("gemSaved", readGem) || gem;
+    if (puppet()) worker = load("workerSaved", readWorker) || worker;
+    else gem = load("gemSaved", readGem) || gem;
     loadUI();
     return;
   }
@@ -834,7 +962,7 @@ let drag;
 canvas.onpointerdown = (e) => {
   if (!e.isPrimary) return;
   canvas.setPointerCapture(e.pointerId);
-  drag = [e.clientX, gemPage ? gem.camera.rotation : r.shape.rotation];
+  drag = [e.clientX, gemPage ? edited().camera.rotation : r.shape.rotation];
   if (inCave) {
     const b = canvas.getBoundingClientRect(),
       f = frame(c, b.width / b.height);
@@ -910,12 +1038,15 @@ canvas.onpointermove = (e) => {
     drag[1] + ((e.clientX - drag[0]) * 180) / canvas.clientWidth,
   );
   if (gemPage) {
-    gem.camera.rotation = ((((a + 180) % 360) + 360) % 360) - 180;
+    edited().camera.rotation = ((((a + 180) % 360) + 360) % 360) - 180;
     if (tab === "camera") {
       const t = $("camera-rotation"),
         bar = t.closest(".field").querySelector("input[type=range]");
-      t.value = bar.value = gem.camera.rotation;
-      bar.style.setProperty("--pct", (gem.camera.rotation + 180) / 3.6 + "%");
+      t.value = bar.value = edited().camera.rotation;
+      bar.style.setProperty(
+        "--pct",
+        (edited().camera.rotation + 180) / 3.6 + "%",
+      );
     }
     changed();
     return;
@@ -938,6 +1069,11 @@ function download(blob, name) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
+$("glb").onclick = () =>
+  download(
+    new Blob([workerGLB(worker)], { type: "model/gltf-binary" }),
+    "shadow-artisan.glb",
+  );
 $("shot").onclick = () => {
   draw();
   canvas.toBlob((blob) =>
@@ -958,7 +1094,9 @@ $("shot").onclick = () => {
 const parameterText = () =>
   JSON.stringify(
     gemPage
-      ? { format: "abyss-keeper/crystal-1", gem, cluster: cluster() }
+      ? puppet()
+        ? { format: "abyss-keeper/worker-1", worker }
+        : { format: "abyss-keeper/crystal-1", gem, cluster: cluster() }
       : arranging
         ? { format: "abyss-keeper/room-1", scene: c, assets: library }
         : inCave
@@ -989,7 +1127,9 @@ $("export").onclick = () =>
   download(
     new Blob([parameterText()], { type: "application/json" }),
     gemPage
-      ? "crystal.json"
+      ? puppet()
+        ? "worker.json"
+        : "crystal.json"
       : arranging
         ? "room.json"
         : inCave
@@ -1003,6 +1143,13 @@ $("file").onchange = async () => {
   try {
     if (f.size > 4194304) throw Error("文件超过 4 MB");
     const data = JSON.parse(await f.text());
+    if (data.format === "abyss-keeper/worker-1") {
+      worker = readWorker(data.worker);
+      save("workerDraft", worker);
+      if (!puppet()) location.hash = "#worker";
+      else loadUI();
+      return;
+    }
     if (data.format === "abyss-keeper/crystal-1") {
       gem = readGem(data.gem);
       save("gemDraft", gem);
@@ -1170,7 +1317,9 @@ function panel() {
                       150,
                       Math.floor(
                         (c.cut.z -
-                          (a.gem ? dimensions(a).depth / 2 + 0.05 : 0.5)) *
+                          (a.gem || a.worker
+                            ? dimensions(a).depth / 2 + 0.05
+                            : 0.5)) *
                           10,
                       ) / 10,
                     ),
@@ -1180,6 +1329,13 @@ function panel() {
           ),
         "primary",
       );
+      if (i >= 0 && a.worker)
+        button(line, "调参", () => {
+          if (!confirm("替换当前工匠草稿？已保存的素材不受影响。")) return;
+          worker = readWorker(a.worker);
+          save("workerDraft", worker);
+          location.hash = "#worker";
+        });
       if (i >= 0 && a.gem)
         button(line, "调参", () => {
           if (
@@ -1208,9 +1364,11 @@ function panel() {
       "p",
       library.length
         ? "本机素材 · " + library.length
-        : "在晶体或岩石页面点击「存为素材」即可加入。",
+        : "在工匠、晶体或岩石页面点击「存为素材」即可加入。",
       "subnote",
     );
+    node(root, "p", "当前工匠 · 实时预设", "subnote");
+    row(workerAsset("影子工匠", worker), -1);
     library.forEach(row);
     node(root, "p", "当前晶体 · 实时预设", "subnote");
     row(gemAsset("单晶", gem, false), -1);
