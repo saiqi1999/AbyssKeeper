@@ -87,9 +87,9 @@ export async function play() {
     const b = document.createElement("button");
     b.append(document.createElement("span"));
     b.style.left = 50 + (j.x * 100) / width + "%";
-    b.style.bottom = "23%";
-    b.style.width = i === 2 ? "11%" : "12%";
-    b.style.height = i === 2 ? "61%" : "27%";
+    b.style.bottom = "22%";
+    b.style.width = i === 2 ? "14%" : "9%";
+    b.style.height = i === 2 ? "47%" : "20%";
     b.style.setProperty("--color", j.color);
     if (i === 2) b.className = "wall";
     b.onpointerenter = () => (hover = i);
@@ -147,15 +147,21 @@ export async function play() {
   function strike(j, w) {
     const wall = j.id === "wall",
       x = w.x + w.dir * 0.74;
-    burst(x, floor + 0.59, j.color, 11);
-    if (!wall) text.push({ x: j.x, y: floor + 1.65, age: 0, color: j.color });
+    burst(x, atlas.ground(w.x) + 0.59, j.color, 11);
+    if (!wall)
+      text.push({
+        x: j.x,
+        y: atlas.ground(j.x) + 1.65,
+        age: 0,
+        color: j.color,
+      });
     if (!j.left) {
       if (wall) {
         blast = state.time;
         for (let k = 0; k < 48; k++)
           burst(
-            rand() * 1.7 - 0.85,
-            floor + rand() * 6,
+            rand() * 5 - 2.5,
+            floor + rand() * 9,
             k % 2 ? "#716956" : "#49546c",
             1,
             true,
@@ -163,7 +169,7 @@ export async function play() {
         message("岩墙已打通 · 两室合一", 2.3);
         if (viewport.scrollWidth > viewport.clientWidth)
           viewport.scrollTo({ left: viewport.scrollWidth, behavior: "smooth" });
-      } else burst(j.x, floor + 0.45, j.color, 24);
+      } else burst(j.x, atlas.ground(j.x) + 0.45, j.color, 24);
     }
   }
   function glow(x, y, r, c, a) {
@@ -197,17 +203,15 @@ export async function play() {
         Math.sin(collapse * 81) * (0.34 - collapse) * 0.15,
       );
     ctx.drawImage(atlas.terrain(state), -width / 2, -height / 2, width, height);
-    const shade = ctx.createLinearGradient(0, -5.75, 0, 5.75);
-    for (const [offset, color] of [
-      [0, "#00020b9e"],
-      [0.28, "#06102514"],
-      [0.63, "#090b1905"],
-      [1, "#03060eb8"],
-    ])
-      shade.addColorStop(offset, color);
+    const shade = ctx.createLinearGradient(0, -height / 2, 0, height / 2);
+    shade.addColorStop(0, "#000000");
+    shade.addColorStop(0.17, "#0000");
+    shade.addColorStop(0.78, "#0000");
+    shade.addColorStop(0.91, "#000000");
     ctx.fillStyle = shade;
-    ctx.fillRect(-11.5, -5.75, 23, 11.5);
+    ctx.fillRect(-width / 2, -height / 2, width, height);
     for (const [x, y, u] of motes) {
+      if (!connected(state) && Math.abs(x) < 3.5) continue;
       ctx.fillStyle =
         "rgba(255,220,156," +
         (0.26 + 0.21 * Math.sin(3 * u + t * 1.5 + x)) +
@@ -222,18 +226,20 @@ export async function play() {
     for (const [i, j] of state.jobs.entries()) {
       if (!j.left) continue;
       if (i === 2) {
+        ctx.fillStyle = "#000";
+        ctx.fillRect(-1.03, -height / 2, 2.06, height);
         const n = j.hits - j.left;
         ctx.lineWidth = 0.035;
         ctx.strokeStyle = "#1b1a2b";
         ctx.lineJoin = "round";
         for (let l = 0; l < n; l++) {
-          const y = 2.5 - l * 0.66;
+          const y = 5 - l * 1.04;
           ctx.beginPath();
-          ctx.moveTo(-0.89, y);
-          ctx.lineTo(-0.39, y - 0.18);
+          ctx.moveTo(-2.58, y);
+          ctx.lineTo(-1.5, y - 0.18);
           ctx.lineTo(-0.09, y - 0.49);
           ctx.lineTo(0.36, y - 0.56);
-          ctx.lineTo(0.76, y - 0.97);
+          ctx.lineTo(1.6, y - 0.97);
           ctx.stroke();
           ctx.strokeStyle = "#ffd787";
           ctx.lineWidth = 0.017;
@@ -241,18 +247,17 @@ export async function play() {
           ctx.strokeStyle = "#1b1a2b";
           ctx.lineWidth = 0.035;
         }
-        if (hover === i) glow(0, 0.5, 2.5, j.color, 0.2);
       } else {
         glow(
           j.x,
-          2.05,
+          -atlas.ground(j.x) - 0.82,
           1.68,
           j.color,
           (hover === i ? 0.4 : 0.16) + 0.045 * Math.cos(t * 2 + i),
         );
         glow(
           j.x - 0.05,
-          i === 3 ? 0.96 : 1.38,
+          -atlas.ground(j.x) - (i === 0 || i === 3 ? 1.55 : 0.84),
           0.27,
           j.color,
           0.47 + 0.28 * Math.sin(t * 2.7 + i),
@@ -269,7 +274,7 @@ export async function play() {
             : t / 2.4 + i * 0.32;
       const frame = frames[Math.floor(phase * frames.length) % frames.length];
       ctx.save();
-      ctx.translate(w.x, -floor);
+      ctx.translate(w.x, -atlas.ground(w.x));
       ctx.scale(w.dir, 1);
       ctx.fillStyle = "#03061dbb";
       ctx.beginPath();
@@ -282,7 +287,7 @@ export async function play() {
     for (let i = particles.length - 1; i >= 0; i--) {
       const v = particles[i];
       v.age += dt;
-      if (v.age > v.life || v.y < floor - 0.22) {
+      if (v.age > v.life || v.y < floor - 1.6) {
         particles.splice(i, 1);
         continue;
       }
@@ -307,7 +312,7 @@ export async function play() {
       ctx.save();
       ctx.fillStyle = v.color;
       ctx.globalAlpha = 1 - v.age / 0.73;
-      ctx.font = "bold .44px system-ui";
+      ctx.font = "bold .74px system-ui";
       ctx.textAlign = "center";
       ctx.fillText("+1", v.x, -v.y - v.age * 1.25);
       ctx.restore();

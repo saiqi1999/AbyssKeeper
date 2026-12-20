@@ -1,128 +1,33 @@
-import { gallery, instance, asset, dimensions } from "./assembly.js";
+import { instance, readScene, matrix, visibleGeometry } from "./assembly.js";
 import { defaults } from "./settings.js";
-import { room } from "./layout.js";
-import { fresh, gemAsset } from "./crystal.js";
 import { workerAsset } from "./worker.js";
 import miner from "./miner.json" with { type: "json" };
-import { sites } from "./mining.js";
-export const width = 23,
-  height = 11.5,
-  floor = -2.83;
-const colors = [
-  ["#832031", "#fc6923", "#ffe595", "#ffb351"],
-  ["#113377", "#10bcdd", "#baffff", "#59f4ff"],
-  null,
-  ["#42178c", "#af50ff", "#fad5ff", "#d095ff"],
-];
+import room from "./mine-room.json" with { type: "json" };
+import { offsets } from "./mining.js";
+export const width = 46,
+  height = 23,
+  floor = -5.2;
 export function cavern() {
-  const c = gallery();
-  c.items = [];
-  c.cut.z = 1.4;
-  c.view = { x: 0, y: 0, zoom: 10 / height, ambient: 0.84, exposure: 0.99 };
-  Object.assign(c.paths, {
-    offset: 1.4,
-    mist: 75,
-    dark: "#07101e",
-    magnify: 1,
-  });
-  const rock = defaults("slate");
-  function add(form, x, y, z, seed, params = {}, angle = 0, pitch = 0) {
-    const shape = { ...room(form), seed, lean: 0, ...params };
-    const o = instance(asset("岩层", rock, shape), x, y, z, 1, angle);
-    o.pitch = pitch;
-    c.items.push(o);
-    return o;
-  }
-  add(
-    5,
-    0,
-    -5.38,
-    0,
-    50269,
-    { width: 30, height: 5, depth: 4.3, count: 65, rough: 10, taper: 8 },
-    0,
-    -26,
-  );
-  add(
-    6,
-    0,
-    6.05,
-    0,
-    58581,
-    { width: 29, height: 6.1, depth: 5.3, count: 45, rough: 75 },
-    0,
-    24,
-  );
-  for (const d of [-1, 1])
-    add(
-      5,
-      d * 13.2,
-      0,
-      0,
-      d < 0 ? 14725 : 31064,
-      { width: 19, height: 6.7, depth: 4.8, count: 26, rough: 54 },
-      d * 90,
-      -25,
-    );
-  const wall = add(0, 0, 0.35, -0.55, 4647, {
-    width: 2.8,
-    height: 9.4,
-    depth: 3.5,
-    rough: 78,
-    taper: 24,
-    count: 15,
-    levels: 13,
-  });
-  for (let i = 0; i < 42; i++) {
-    const x = Math.sin(i * 32.7) * 10.4,
-      k = 0.08 + 0.14 * (0.5 + 0.5 * Math.cos(i * 87));
-    add(7, x, floor - 0.06, -0.4, 100 + i, {
-      width: k * 2,
-      height: k,
-      depth: k * 1.7,
-      count: 7,
-      levels: 4,
+  const copies = offsets.map((dx) => {
+    const c = readScene({
+      ...room,
+      items: room.items.map((o) => ({ ...o, rock: room.rock })),
     });
-  }
-  const nodes = sites.map((s, i) => {
-    if (i === 2) return wall;
-    const g = fresh(),
-      [root, body, tip, edge] = colors[i] || colors[0];
-    g.color = { root, body, tip, edge };
-    Object.assign(g.material, { glow: 1.05, clear: 0 });
-    Object.assign(g.cluster, {
-      count: [10, 7, 0, 12, 9][i],
-      seed: 4527 + i * 95,
-      base: 0.42,
-      crown: 1.06,
-      flatten: 67,
-      falloff: 48,
-    });
-    Object.assign(g.shape, {
-      height: [1.7, 1.39, 0, 1.97, 1.58][i],
-      radius: 0.26,
-      point: 33,
-    });
-    const o = instance(gemAsset(s.name, g, true), s.x, 0, 0.41);
-    o.y = floor + dimensions(o).height / 2 - 0.13;
-    c.items.push(o);
-    return o;
+    for (const o of [...c.items, ...c.lights]) o.x += dx;
+    return c;
   });
-  c.lights = [
-    [-7, 0, 3, 37, "#ffb364"],
-    [-2, 1, 3, 19, "#78d8ff"],
-    [4, 0, 3, 37, "#978bff"],
-    [9, 1, 3, 30, "#ffc075"],
-  ].map(([x, y, z, power, hue]) => ({
-    x,
-    y,
-    z,
-    power,
-    hue,
-    shadow: 0,
-    radius: 10,
-  }));
-  return { c, nodes };
+  const [l, r] = copies.map((c) => c.items);
+  const c = {
+    ...copies[0],
+    items: [...l, ...r],
+    lights: copies.flatMap((c) => c.lights),
+  };
+  Object.assign(c.view, { x: 0, y: 0, zoom: 10 / height });
+  return {
+    c,
+    halves: copies.map((part) => ({ ...part, view: c.view })),
+    nodes: [[l[4]], [l[5]], [l[3], r[2]], [r[4]], [r[5]]],
+  };
 }
 export function minerFrame(mode, t) {
   const w = structuredClone(miner.worker),
@@ -180,6 +85,32 @@ import * as T from "three";
 import { makeChamber } from "./chamber.js";
 import { geometry, sample } from "./assembly.js";
 import { fallback } from "./fallback.js";
+// Trace the visible upper contour of the two cut floor slabs once.
+export function traceFloor(c) {
+  const samples = new Float32Array(1151).fill(-20);
+  for (const slab of c.items.filter((o) => o.shape && !o.angle)) {
+    const p = visibleGeometry(slab, c).attributes.position,
+      m = matrix(slab);
+    const v = (i) => new T.Vector3().fromBufferAttribute(p, i).applyMatrix4(m);
+    for (let i = 0; i < p.count; i++) {
+      const a = v(i),
+        b = v(i % 3 === 2 ? i - 2 : i + 1);
+      if (a.x > b.x) [a.x, b.x, a.y, b.y] = [b.x, a.x, b.y, a.y];
+      const start = (a.x + width / 2) * 25,
+        end = (b.x + width / 2) * 25;
+      for (
+        let k = Math.max(0, Math.ceil(start));
+        k <= end && k < samples.length && end > start;
+        k++
+      )
+        samples[k] = Math.max(
+          samples[k],
+          a.y + ((b.y - a.y) * (k - start)) / (end - start),
+        );
+    }
+  }
+  return (x) => samples[Math.round((x + width / 2) * 25)] - 0.16;
+}
 export function makeAtlas() {
   const surface = document.createElement("canvas"),
     rule = defaults("slate");
@@ -214,7 +145,7 @@ export function makeAtlas() {
     picture.getContext("2d").drawImage(surface, 0, 0);
     return picture;
   }
-  const { c, nodes } = cavern();
+  const { nodes, halves } = cavern();
   const actor = sample();
   actor.transparent = true;
   actor.paths.backdrop = 2;
@@ -241,14 +172,33 @@ export function makeAtlas() {
       };
     });
   }
+  // The two floor silhouettes meet at the lip just right of center.
+  const seam = 0.8,
+    [leftFloor, rightFloor] = halves.map(traceFloor);
   let key, picture;
   return {
     frames,
+    ground: (x) => (x < seam ? leftFloor(x) : rightFloor(x)),
     terrain(state) {
       const next = state.jobs.map((j) => Number(!j.left)).join("");
       if (next !== key) {
-        nodes.forEach((o, i) => (o.hidden = !state.jobs[i].left));
-        picture = bake(c, gpu ? 1920 : 800, gpu ? 960 : 400);
+        nodes.forEach((group, i) =>
+          group.forEach((o) => (o.hidden = !state.jobs[i].left)),
+        );
+        // Crop each outward-facing cut independently so that the back of
+        // one wall never projects through the opposite room.
+        const draw = (part) => bake(part, gpu ? 1920 : 960, gpu ? 960 : 480);
+
+        picture = draw(halves[0]);
+        const right = draw(halves[1]),
+          ctx = picture.getContext("2d");
+        const w = picture.width / 2,
+          h = picture.height;
+        const start = state.jobs[2].left
+          ? w
+          : Math.round(w + (seam * picture.width) / width);
+        const span = picture.width - start;
+        ctx.drawImage(right, start, 0, span, h, start, 0, span, h);
         key = next;
       }
       return picture;

@@ -1,0 +1,332 @@
+{
+  "room": {
+    "form": 4,
+    "seed": 50269,
+    "width": 14.5,
+    "height": 9.7,
+    "depth": 6.2,
+    "count": 32,
+    "levels": 17,
+    "rough": 63,
+    "taper": 16,
+    "lean": -38
+  },
+  "lights": [
+    {
+      "hue": "#ff9c42",
+      "power": 113,
+      "radius": 12,
+      "x": -4.1,
+      "y": -0.4,
+      "z": 1.4,
+      "shadow": 80
+    },
+    {
+      "hue": "#ffb952",
+      "power": 724.5,
+      "radius": 87.5,
+      "x": 1.4,
+      "y": 3.1,
+      "z": -13.7,
+      "shadow": 80
+    },
+    {
+      "hue": "#ba8b6e",
+      "x": 0,
+      "y": -3.4,
+      "z": 0.1,
+      "power": 66.5,
+      "radius": 12,
+      "shadow": 80
+    }
+  ],
+  "active": 2,
+  "paths": {
+    "backdrop": 1,
+    "layers": 5,
+    "parallax": 87,
+    "mist": 81,
+    "sky": "#76adbc",
+    "dark": "#081324",
+    "offset": 14.5,
+    "lift": 0,
+    "magnify": 1,
+    "shafts": 32
+  },
+  "view": {
+    "zoom": 0.58,
+    "x": 0.3,
+    "y": -0.1,
+    "ambient": 0.84,
+    "exposure": 1.08
+  },
+  "items": [
+    {
+      "name": "地面 · 朝上",
+      "shape": {
+        "form": 5,
+        "seed": 50269,
+        "width": 28,
+        "height": 8,
+        "depth": 5,
+        "count": 32,
+        "levels": 7,
+        "rough": 49,
+        "taper": 10,
+        "lean": 0
+      },
+      "x": 1,
+      "y": -8.3,
+      "z": 0,
+      "scale": 1,
+      "angle": 0,
+      "pitch": -26,
+      "yaw": 0,
+      "hidden": false
+    },
+    {
+      "name": "拱顶 · 朝下",
+      "shape": {
+        "form": 5,
+        "seed": 58581,
+        "width": 28,
+        "height": 8,
+        "depth": 5,
+        "count": 32,
+        "levels": 7,
+        "rough": 49,
+        "taper": 10,
+        "lean": 0
+      },
+      "x": 0,
+      "y": 6.9,
+      "z": 0,
+      "scale": 1,
+      "angle": 180,
+      "pitch": -26,
+      "yaw": 0,
+      "hidden": false
+    },
+    {
+      "name": "左壁 · 朝右",
+      "shape": {
+        "form": 5,
+        "seed": 14725,
+        "width": 22,
+        "height": 8,
+        "depth": 5,
+        "count": 32,
+        "levels": 7,
+        "rough": 49,
+        "taper": 10,
+        "lean": 0
+      },
+      "x": -13.2,
+      "y": -6,
+      "z": 0,
+      "scale": 1,
+      "angle": -90,
+      "pitch": -26,
+      "yaw": 0,
+      "hidden": false
+    },
+    {
+      "name": "右壁 · 朝左",
+      "shape": {
+        "form": 5,
+        "seed": 31064,
+        "width": 22,
+        "height": 8,
+        "depth": 5,
+        "count": 32,
+        "levels": 7,
+        "rough": 49,
+        "taper": 10,
+        "lean": 0
+      },
+      "x": 9.6,
+      "y": -2.7,
+      "z": 0,
+      "scale": 0.92,
+      "angle": 93,
+      "pitch": -23,
+      "yaw": 3,
+      "hidden": false
+    },
+    {
+      "name": "黄水晶组",
+      "shape": null,
+      "gem": {
+        "cluster": {
+          "seed": 50269,
+          "count": 16,
+          "base": 0.64,
+          "crown": 1.25,
+          "variation": 32,
+          "falloff": 53,
+          "scatter": 42,
+          "flatten": 68,
+          "rise": 0.12
+        },
+        "shape": {
+          "seed": 37499,
+          "height": 1.5,
+          "radius": 0.24,
+          "sides": 6,
+          "point": 3,
+          "blunt": 4,
+          "foot": 77,
+          "lean": -18,
+          "irregular": 46
+        },
+        "material": {
+          "clear": 5,
+          "roughness": 0.33,
+          "metalness": 1,
+          "glow": 2.45,
+          "contrast": 47,
+          "rim": 67
+        },
+        "color": {
+          "root": "#818707",
+          "body": "#a36049",
+          "tip": "#de8249",
+          "edge": "#ff0000"
+        },
+        "camera": {
+          "rotation": 13,
+          "pitch": 7,
+          "zoom": 1.37,
+          "light": 190,
+          "hue": "#ff0000",
+          "dark": "#071323"
+        }
+      },
+      "cluster": true,
+      "x": -1.5,
+      "y": -4.6,
+      "z": 0.7,
+      "scale": 1,
+      "angle": -25,
+      "pitch": 28,
+      "yaw": -46,
+      "hidden": false
+    },
+    {
+      "name": "火水晶小",
+      "shape": null,
+      "gem": {
+        "cluster": {
+          "seed": 50269,
+          "count": 9,
+          "base": 0.67,
+          "crown": 0.8,
+          "variation": 21,
+          "falloff": 34,
+          "scatter": 42,
+          "flatten": 83,
+          "rise": 0.35
+        },
+        "shape": {
+          "seed": 37499,
+          "height": 1.5,
+          "radius": 0.24,
+          "sides": 6,
+          "point": 3,
+          "blunt": 4,
+          "foot": 77,
+          "lean": -18,
+          "irregular": 46
+        },
+        "material": {
+          "clear": 5,
+          "roughness": 0.33,
+          "metalness": 1,
+          "glow": 2.45,
+          "contrast": 47,
+          "rim": 67
+        },
+        "color": {
+          "root": "#818707",
+          "body": "#a36049",
+          "tip": "#de8249",
+          "edge": "#ff0000"
+        },
+        "camera": {
+          "rotation": 13,
+          "pitch": 7,
+          "zoom": 1.37,
+          "light": 190,
+          "hue": "#ff0000",
+          "dark": "#071323"
+        }
+      },
+      "cluster": true,
+      "x": 3.4,
+      "y": -5,
+      "z": -0.7,
+      "scale": 0.65,
+      "angle": 0,
+      "pitch": 0,
+      "yaw": 0,
+      "hidden": false
+    }
+  ],
+  "selected": 5,
+  "cut": {
+    "enabled": true,
+    "z": 1.85
+  },
+  "rock": {
+    "format": "abyss-keeper/rock-1",
+    "preset": "slate",
+    "shape": {
+      "seed": 37499,
+      "width": 1.8,
+      "height": 1.49,
+      "depth": 1.66,
+      "facets": 23,
+      "angularity": 0.83,
+      "fracture": 0.93,
+      "rotation": 15
+    },
+    "material": {
+      "roughness": 0.95,
+      "metalness": 0.1,
+      "relief": 0.29,
+      "pixels": 64,
+      "grain": 0.22,
+      "vein": 0.29,
+      "glow": 0.24
+    },
+    "color": {
+      "body": "#546a83",
+      "lower": "#24263a",
+      "upper": "#98978d",
+      "mineral": "#999999",
+      "variation": 0.31
+    },
+    "light": {
+      "key": "#8f661b",
+      "power": 10,
+      "azimuth": 180,
+      "elevation": 48,
+      "fill": "#ffffff",
+      "ambient": 1.22,
+      "rim": "#000000",
+      "back": 8.8,
+      "torch": "#ff984a",
+      "fire": 30,
+      "shafts": 0.38,
+      "shadow": 0.84,
+      "bias": 0,
+      "resolution": 1024
+    },
+    "camera": {
+      "zoom": 1,
+      "x": 0,
+      "y": 0,
+      "exposure": 0.62
+    }
+  }
+}

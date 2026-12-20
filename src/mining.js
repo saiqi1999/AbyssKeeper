@@ -1,38 +1,38 @@
-// One connected walkable interval per room. A job owns one work point.
+export const offsets = [-9.8, 13.4];
+// The work points use the same horizontal translations as the room meshes.
+function deposits(dx, first, second, a, b) {
+  const x = dx - 1.5,
+    y = dx + 3.4;
+  return [
+    {
+      id: first,
+      name: "黄水晶",
+      x,
+      stand: x - 1.46,
+      hits: a,
+      color: "#ffbe60",
+    },
+    {
+      id: second,
+      name: "火水晶",
+      x: y,
+      stand: y - 1.12,
+      hits: b,
+      color: "#ff8250",
+    },
+  ];
+}
 export const sites = [
-  {
-    id: "amber",
-    name: "琥珀晶",
-    x: -8.65,
-    stand: -7.35,
-    hits: 6,
-    color: "#ffae49",
-  },
-  {
-    id: "azure",
-    name: "青晶",
-    x: -4.7,
-    stand: -3.42,
-    hits: 7,
-    color: "#64ecff",
-  },
-  { id: "wall", name: "隔墙", x: 0, stand: -1.72, hits: 9, color: "#ffda9d" },
-  {
-    id: "amethyst",
-    name: "紫晶",
-    x: 3.35,
-    stand: 2.04,
-    hits: 8,
-    color: "#cb91ff",
-  },
-  { id: "sun", name: "琥珀晶", x: 8.3, stand: 7.01, hits: 7, color: "#ffae49" },
+  ...deposits(offsets[0], "amber", "azure", 6, 7),
+  { id: "wall", name: "隔墙", x: 0, stand: -3.35, hits: 9, color: "#ffda9d" },
+  ...deposits(offsets[1], "amethyst", "sun", 8, 7),
 ];
 export const period = 0.74;
 export function newMine() {
   return {
     time: 0,
     jobs: sites.map((s) => ({ ...s, left: s.hits, queued: false })),
-    crew: [-7.05, -5.92, -2.75].map((x, i) => ({
+    crew: [-16.1, -14.2, -9.1].map((x, i) => ({
       x,
       dir: i === 0 ? -1 : 1,
       job: null,
@@ -85,7 +85,7 @@ export function tick(s, dt, emit = () => {}) {
     if (!j) continue;
     if (w.mode === "walk") {
       const dx = j.stand - w.x,
-        dist = Math.min(dt * 2.9, Math.abs(dx));
+        dist = Math.min(dt * 4.1, Math.abs(dx));
       w.x += Math.sign(dx) * dist;
       w.step += dist;
       if (Math.abs(dx) <= dist + 0.0001) {
