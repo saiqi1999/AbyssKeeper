@@ -907,3 +907,33 @@ body:not(.section) #switchPage,
     display: none;
   }
 }
+#markers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+#markers span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: 2px solid;
+  border-radius: 50%;
+  width: 29px;
+  height: 29px;
+  background: #101724cc;
+  text-align: center;
+  line-height: 25px;
+  color: white;
+  box-shadow: 0 1px 8px black;
+}
+#pathsGrid button {
+  justify-content: center;
+}
+#pathsGrid button[aria-pressed="true"] {
+  background: #443a2c;
+  color: #ffcf84;
+  border-color: #947346;
+}
+.section #canvas {
+  cursor: grab;
+}

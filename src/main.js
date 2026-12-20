@@ -1,7 +1,15 @@
 import { defaults, presets, readRules, controls } from "./settings.js";
 import { stage } from "./stage.js";
 
-import { caveDefaults, caveGroups, readCave, frame } from "./layout.js";
+import {
+  caveDefaults,
+  caveGroups,
+  readCave,
+  frame,
+  names,
+  room,
+  lamp,
+} from "./layout.js";
 import { fallback } from "./fallback.js";
 const $ = (id) => document.getElementById(id);
 const icons = {
@@ -57,9 +65,9 @@ function save(k, data = r) {
     return false;
   }
 }
-const sectionData = () => ({ format: "abyss-keeper/cave-1", rock: r, cave: c });
+const sectionData = () => ({ format: "abyss-keeper/cave-2", rock: r, cave: c });
 function readSection(data) {
-  if (data?.format !== "abyss-keeper/cave-1") throw Error("请选择洞穴参数");
+  if (data?.format !== "abyss-keeper/cave-2") throw Error("请选择洞穴参数");
   return { rock: readRules(data.rock), cave: readCave(data.cave) };
 }
 const identify = (d) =>
@@ -76,7 +84,7 @@ let r = identify(
       ? defaults("slate")
       : stored,
   ),
-  c = load("section", readCave) || caveDefaults(),
+  c = load("surface2", readCave) || caveDefaults(),
   inCave = location.hash === "#cave",
   rockTab = "shape",
   sectionTab = "room",
@@ -111,19 +119,43 @@ function draw() {
   if (!paint) return;
   const result = paint(r, mode, wire, inCave ? c : null);
   if (!result) return;
+  $("markers").replaceChildren();
+  if (inCave) {
+    const b = canvas.getBoundingClientRect(),
+      v = frame(c, b.width / b.height);
+    $("instruction").textContent =
+      tab === "lamp" ? "拖动光源 · " + (c.active + 1) : "拖动画面查看视差";
+    $("title").textContent =
+      names[c.room.form] + " · " + presets[r.preset][0].split(" · ")[0];
+    if (tab === "lamp")
+      c.lights.forEach((l, i) => {
+        const el = document.createElement("span");
+        el.textContent = i + 1;
+        el.style.cssText =
+          "left:" +
+          (50 + (100 * (l.x - v.x)) / v.w) +
+          "%;top:" +
+          (50 - (100 * (l.y - v.y)) / v.h) +
+          "%;border-color:" +
+          l.hue +
+          ";opacity:" +
+          (i === c.active ? 1 : 0.64);
+        $("markers").append(el);
+      });
+  }
   $("stats").textContent = inCave
     ? c.room.width +
       " × " +
       c.room.height +
       " m  ·  " +
-      (soft ? "简化预览" : "单灯照明")
+      (soft ? "简化预览" : c.lights.length + " 盏灯")
     : (soft ? "简化预览 · " : "") +
       result[0] +
       " 个切面  ·  " +
       result[1] +
       " 个三角形";
   $("csm").textContent = inCave
-    ? "洞穴种子 " + c.room.seed
+    ? "岩体种子 " + c.room.seed
     : soft
       ? "CPU"
       : "CSM 3 × " + r.light.resolution;
@@ -145,7 +177,7 @@ function styleLabel(m) {
 }
 function changed() {
   save("draft");
-  save("section", c);
+  save("surface2", c);
   if (!inCave) {
     const m = r.material;
     $("hintStyle").textContent = styleLabel(m);
@@ -159,32 +191,7 @@ function field(k, [label, min, max, step, unit]) {
     (["facets", "fill", "rim", "shafts", "pixels"].includes(k) ? " break" : "");
   const name = tab + "-" + k;
   el.innerHTML = '<label for="' + name + '">' + label + "</label>";
-  const group = (inCave ? c : r)[tab];
-  if (min === true) {
-    const b = document.createElement("button");
-    b.id = name;
-    b.setAttribute("aria-pressed", group[k]);
-    b.textContent = label;
-    const state = document.createElement("span");
-    state.textContent = group[k] ? "开启" : "关闭";
-    b.append(state);
-    b.onclick = () => {
-      group[k] = !group[k];
-      show(tab);
-      changed();
-      $(name).focus({ preventScroll: true });
-    };
-    if (k === "bridge") {
-      b.className = "bridgeToggle";
-      b.disabled = !group.down;
-      if (!group.down) {
-        state.textContent = "需开启下方深渊";
-        b.setAttribute("aria-pressed", "false");
-      }
-      $("fields").append(b);
-    } else $("pathsGrid").append(b);
-    return;
-  }
+  const group = tab === "lamp" ? c.lights[c.active] : (inCave ? c : r)[tab];
   const input = (type, desc) => {
     const node = document.createElement("input");
     node.type = type;
@@ -258,7 +265,7 @@ function field(k, [label, min, max, step, unit]) {
       const seed = document.createElement("div");
       seed.className = "seed";
       const dice = document.createElement("button");
-      dice.innerHTML = icon("dice") + (inCave ? "换地形" : "换一块");
+      dice.innerHTML = icon("dice") + (inCave ? "换岩面" : "换一块");
       dice.id = "dice";
       dice.onclick = () => {
         group[k] = 1 + ((group[k] + Math.floor(Math.random() * 99998)) % 99999);
@@ -273,6 +280,7 @@ function field(k, [label, min, max, step, unit]) {
 }
 function show(g) {
   tab = g;
+  refresh();
   if (inCave) sectionTab = g;
   else rockTab = g;
   const groups = inCave ? caveGroups : controls;
@@ -280,20 +288,70 @@ function show(g) {
     t.setAttribute("aria-pressed", t.id === "tab-" + g);
   $("caption").textContent = groups[g][1];
   $("fields").replaceChildren();
-  if (tab === "paths") {
+  if (tab === "room" || tab === "lamp") {
     const grid = document.createElement("div");
     grid.id = "pathsGrid";
     $("fields").append(grid);
+    function button(label, active, fn, disabled = false, hue) {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.disabled = disabled;
+      b.setAttribute("aria-pressed", active);
+      if (hue) b.style.borderLeft = "5px solid " + hue;
+      b.onclick = () => {
+        fn();
+        show(tab);
+        changed();
+      };
+      grid.append(b);
+    }
+    if (tab === "room")
+      names.forEach((n, i) =>
+        button(n, c.room.form === i, () => {
+          if (c.room.form !== i) c.room = { ...room(i), seed: c.room.seed };
+        }),
+      );
+    else {
+      c.lights.forEach((l, i) =>
+        button(
+          "光源 " + (i + 1),
+          c.active === i,
+          () => (c.active = i),
+          false,
+          l.hue,
+        ),
+      );
+      button(
+        "＋ 添加光源",
+        false,
+        () => {
+          c.active = c.lights.length;
+          c.lights.push(lamp(c.active));
+        },
+        c.lights.length >= 4,
+      );
+      button(
+        "移除当前灯",
+        false,
+        () => {
+          c.lights.splice(c.active, 1);
+          c.active = Math.max(0, c.active - 1);
+        },
+        c.lights.length === 1,
+      );
+    }
   }
-  Object.entries(groups[g][2]).forEach(([k, def]) => field(k, def));
+  Object.entries(groups[g][2]).forEach(([k, def]) => {
+    if (!(soft && tab === "lamp" && k === "shadow")) field(k, def);
+  });
   const help = document.createElement("p");
   help.id = "help";
   if (inCave) {
     help.textContent = {
-      room: "地形种子与岩样种子独立。返回工坊换材质，洞室轮廓和开口会保留。",
-      paths: "上、下控制中央竖井，左、右控制侧壁开口。下方开启后可以架设木桥。",
-      lamp: "在画面中拖动矿灯，或调节位置。灯色和强度独立于单石布光，曝光跟随岩样。",
-      view: "保持相机水平。调整取景不会重新生成地形，点击还原本组可恢复全景。",
+      room: "切换形态会载入该形态的默认尺寸。四种岩体都使用一张连续网格，材质沿用岩样工坊。",
+      lamp: "选中灯后拖动圆点。前后位置以岩体中心为零，正值朝向镜头。最多四盏。简化预览不显示阴影。",
+      paths: "拖动画面观察分层视差。层数设为零可单独检查近景岩面。",
+      view: "拖动画面平移，镜头始终水平。曝光和环境光以岩样设置为基准。",
     }[tab];
   } else {
     const style = document.createElement("span");
@@ -321,10 +379,10 @@ function loadUI() {
   $("presetTitle").textContent = inCave ? "沿用岩样" : "岩样预设";
   $("title").textContent = presets[r.preset][0];
   $("serial").textContent = inCave ? "CAVE  /  002" : "ROCK  /  001";
-  $("instruction").textContent = inCave ? "拖动矿灯位置" : "拖动旋转岩石";
+  $("instruction").textContent = inCave ? "拖动光源位置" : "拖动旋转岩石";
   $("canvas").setAttribute(
     "aria-label",
-    inCave ? "洞穴横版切面，拖动矿灯" : "洞穴岩石，拖动旋转",
+    inCave ? "洞穴横版切面，拖动光源" : "洞穴岩石，拖动旋转",
   );
   $("switchPage").textContent = "返回修改材质";
   $("switchPage").href = "#rock";
@@ -335,7 +393,7 @@ function loadUI() {
     : "修改会在此浏览器自动暂存";
   $("copy").title = inCave ? "复制岩样与洞穴" : "复制当前五组参数";
   $("restore").disabled = !(inCave
-    ? load("savedSection", readSection)
+    ? load("savedSurface2", readSection)
     : load("baseline"));
   $("tabs").replaceChildren();
   for (const [k, [title]] of Object.entries(inCave ? caveGroups : controls)) {
@@ -357,7 +415,9 @@ $("preset").onchange = () => {
   loadUI();
 };
 $("groupReset").onclick = () => {
-  if (inCave) c[tab] = caveDefaults()[tab];
+  if (tab === "lamp") c.lights[c.active] = lamp(c.active);
+  else if (tab === "room") c.room = room(c.room.form);
+  else if (inCave) c[tab] = caveDefaults()[tab];
   else r[tab] = defaults(r.preset)[tab];
   show(tab);
   changed();
@@ -369,7 +429,7 @@ $("reset").onclick = () => {
   notify(inCave ? "已重置洞穴，保留当前岩样" : "已还原当前预设");
 };
 $("save").onclick = () => {
-  const ok = inCave ? save("savedSection", sectionData()) : save("baseline");
+  const ok = inCave ? save("savedSurface2", sectionData()) : save("baseline");
   if (ok) {
     $("restore").disabled = false;
     notify(inCave ? "洞穴与岩样已在本机保存" : "已保存本机基准 · 可随时读取");
@@ -377,7 +437,7 @@ $("save").onclick = () => {
 };
 $("restore").onclick = () => {
   if (inCave) {
-    const data = load("savedSection", readSection);
+    const data = load("savedSurface2", readSection);
     if (!data) return;
     r = data.rock;
     c = data.cave;
@@ -406,7 +466,25 @@ canvas.onpointerdown = (e) => {
   if (!e.isPrimary) return;
   canvas.setPointerCapture(e.pointerId);
   drag = [e.clientX, r.shape.rotation];
-  if (inCave) moveLamp(e);
+  if (inCave) {
+    const b = canvas.getBoundingClientRect(),
+      f = frame(c, b.width / b.height);
+    drag = [e.clientX, e.clientY, c.view.x, c.view.y, f.w / b.width];
+    if (tab === "lamp") {
+      const i = c.lights.findIndex(
+        (l) =>
+          Math.hypot(
+            (l.x - f.x) / drag[4] + b.left + b.width / 2 - e.clientX,
+            (f.y - l.y) / drag[4] + b.top + b.height / 2 - e.clientY,
+          ) < 17,
+      );
+      if (i >= 0) {
+        c.active = i;
+        show(tab);
+        changed();
+      } else moveLamp(e);
+    }
+  }
 };
 canvas.onlostpointercapture = () => {
   drag = null;
@@ -416,13 +494,20 @@ function moveLamp(e) {
     v = frame(c, b.width / b.height);
   const x = v.x + ((e.clientX - b.x) / b.width - 0.5) * v.w;
   const y = v.y + (0.5 - (e.clientY - b.y) / b.height) * v.h;
-  c.lamp.x = Math.min(45, Math.max(-45, Math.round((100 * x) / c.room.width)));
-  c.lamp.y = Math.min(90, Math.max(8, Math.round((100 * y) / c.room.height)));
-  if (tab === "lamp")
+  const target = tab === "lamp" ? c.lights[c.active] : c.view;
+  const clamp = (a, m) => Math.max(-m, Math.min(m, Math.round(a * 10) / 10));
+  if (tab === "lamp") {
+    target.x = clamp(x, 12);
+    target.y = clamp(y, 10);
+  } else {
+    target.x = clamp(drag[2] - (e.clientX - drag[0]) * drag[4], 10);
+    target.y = clamp(drag[3] + (e.clientY - drag[1]) * drag[4], 8);
+  }
+  if (tab === "lamp" || tab === "view")
     for (let axis of ["x", "y"]) {
-      const n = $("lamp-" + axis),
+      const n = $(tab + "-" + axis),
         s = n.closest(".field").querySelector("input[type=range]");
-      n.value = s.value = c.lamp[axis];
+      n.value = s.value = target[axis];
       s.style.setProperty(
         "--pct",
         (100 * (+s.value - s.min)) / (s.max - s.min) + "%",
@@ -498,6 +583,12 @@ $("file").onchange = async () => {
     if (f.size > 65536) throw Error("文件超过 64 KB");
     const data = JSON.parse(await f.text());
     if (data.format === "abyss-keeper/cave-1") {
+      r = identify(readRules(data.rock));
+      loadUI();
+      notify("已提取旧版岩样，保留当前连续岩体");
+      return;
+    }
+    if (data.format === "abyss-keeper/cave-2") {
       const next = readSection(data);
       r = next.rock;
       c = next.cave;

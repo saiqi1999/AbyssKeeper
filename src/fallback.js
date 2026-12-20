@@ -1,21 +1,18 @@
 // Software preview for WebViews without WebGL 2. Project the same meshes into
 // a small depth buffer. Lighting is approximate and has no shadow maps.
 import * as T from "three";
-import { sky, glow, rockKit, partTransform, palette } from "./chamber.js";
-import { frame, layout, lantern } from "./layout.js";
+import { sky } from "./chamber.js";
+import { frame, surface } from "./layout.js";
 import { stoneGeometry } from "./stone.js";
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-const box = new T.BoxGeometry().toNonIndexed(),
-  far = new T.DodecahedronGeometry(0.64);
 const sat = (x) => Math.min(Math.max(x, 0), 1);
 export function fallback(canvas) {
   const ctx = canvas.getContext("2d");
   let prev = "",
-    kit = [],
+    geoC,
     single,
     landKey = "",
-    parts = [],
     buffer;
   return (r, mode, wire, c) => {
     const { width, height } = canvas.getBoundingClientRect();
@@ -40,15 +37,15 @@ export function fallback(canvas) {
       l = r.light;
     const stamp = JSON.stringify({ ...s, rotation: 0 });
     if (prev !== stamp) {
-      for (const g of kit) g.dispose();
       single?.dispose();
-      kit = rockKit(s);
+
       single = stoneGeometry(s);
       prev = stamp;
     }
-    const key = c ? JSON.stringify([c.room, c.paths]) : "";
+    const key = c ? JSON.stringify(c.room) : "";
     if (landKey !== key) {
-      parts = c ? layout(c) : [];
+      geoC?.dispose();
+      geoC = c ? surface(c.room) : null;
       landKey = key;
     }
     if (c) sky(ctx, W, H, c, r);
@@ -79,56 +76,41 @@ export function fallback(canvas) {
     buffer.fill(-1e4);
     const image = ctx.getImageData(0, 0, W, H),
       data = image.data;
-    const loc = c ? lantern(c) : [-2.55, 1.1, 1.45],
-      light = rgb(c ? c.lamp.hue : l.torch);
+    const sources = c
+      ? c.lights.map((l) => ({ ...l, col: rgb(l.hue) }))
+      : [
+          {
+            x: -2.55,
+            y: 1.1,
+            z: 1.45,
+            power: l.fire,
+            radius: 9,
+            col: rgb(l.torch),
+          },
+        ];
     const body = rgb(r.color.body),
       top = rgb(r.color.upper),
       bottom = rgb(r.color.lower),
       mineral = rgb(r.color.mineral);
     const keyRGB = rgb(l.key),
-      exposure = Math.sqrt(r.camera.exposure);
+      exposure = Math.sqrt(r.camera.exposure * (c ? c.view.exposure : 1));
     const sun = new T.Vector3().setFromSphericalCoords(
       1,
       ((90 - l.elevation) * Math.PI) / 180,
       (l.azimuth * Math.PI) / 180,
     );
-    const mat = new T.Matrix4(),
-      rot = new T.Euler(),
-      size = new T.Vector3(),
-      q = new T.Quaternion(),
-      position = new T.Vector3();
     const A = new T.Vector3(),
       B = new T.Vector3(),
       C = new T.Vector3(),
       D = new T.Vector3(),
       E = new T.Vector3(),
       N = new T.Vector3();
-    function plot(part, i) {
-      const {
-        stone,
-        type,
-        yaw,
-        width: w,
-        depth: d,
-      } = partTransform(part, s, i);
-      const { kind, x, y, z, h, roll, tone } = part;
-      if (
-        c &&
-        (Math.abs(x - view.x) > view.w / 2 + w + d ||
-          Math.abs(y - view.y) > view.h / 2 + h + w)
-      )
-        return;
-      const geo = !c ? single : stone ? kit[type] : kind === "far" ? far : box;
-      mat.compose(
-        position.set(x, y, z),
-        q.setFromEuler(rot.set(0, yaw, roll, "ZXY")),
-        size.set(c ? w : 1, h, c ? d : 1),
-      );
+    function plot() {
+      const geo = c ? geoC : single,
+        mat = new T.Matrix4().makeRotationY(
+          c ? 0 : (s.rotation * Math.PI) / 180,
+        );
       const { position: p, shade, rockP } = geo.attributes;
-      const paint = stone
-        ? body
-        : rgb(kind === "far" ? palette.far[tone] : palette[kind]);
-      const opaque = kind === "far" || kind === "core";
       for (let j = 0; j < p.count; j += 3) {
         A.fromBufferAttribute(p, j).applyMatrix4(mat);
         B.fromBufferAttribute(p, j + 1).applyMatrix4(mat);
@@ -153,15 +135,15 @@ export function fallback(canvas) {
             Math.floor(oy - zoom * Math.min(A.y, B.y, C.y)),
           );
         if (low > high || right < left) continue;
-        const tint = stone
-          ? Math.sqrt(Math.max(0.01, 1 + shade.getX(j) * r.color.variation)) *
-            Math.sqrt(tone)
-          : 1;
+        const tint = Math.sqrt(
+          Math.max(0.01, 1 + shade.getX(j) * r.color.variation),
+        );
         const direct = c
           ? 0
           : Math.sqrt(Math.max(0, N.dot(sun)) * l.power) * 0.68;
-        const ambient = (0.44 + 0.18 * N.y + 0.08 * N.x) * Math.sqrt(l.ambient);
-        const fog = c ? sat((-A.z - 1) * c.lamp.fog * 0.00073) : 0;
+        const ambient =
+          (0.44 + 0.18 * N.y + 0.08 * N.x) *
+          Math.sqrt(l.ambient * (c ? c.view.ambient : 1));
         for (let py = low; py <= high; py++) {
           const yy = (oy - py) / zoom - A.y;
           for (let px = left; px <= right; px++) {
@@ -174,28 +156,31 @@ export function fallback(canvas) {
             const zz = A.z + D.z * u + E.z * v;
             if (zz <= buffer[k]) continue;
             buffer[k] = zz;
-            if (opaque) {
-              for (let n = 0; n < 3; n++)
-                data[idx + n] = paint[n] * (1 - fog) + [55, 90, 109][n] * fog;
-              continue;
+            let red = 0,
+              green = 0,
+              blue = 0,
+              spec = 0;
+            for (let li = 0; li < sources.length; li++) {
+              const L = sources[li],
+                dx = L.x - xx - A.x,
+                dy = L.y - yy - A.y,
+                dz = L.z - zz;
+              const dist = Math.sqrt(dx * dx + dy * dy + dz * dz + 0.015);
+              const angle = sat((N.x * dx + N.y * dy + N.z * dz) / dist);
+              const q =
+                (Math.sqrt(L.power * (c ? 0.55 : 0.36) * (0.012 + angle)) *
+                  sat(1 - (dist / L.radius) ** 4)) /
+                dist;
+              red += q * L.col[0];
+              green += q * L.col[1];
+              blue += q * L.col[2];
+              spec += q * Math.pow(angle, 8);
             }
-            const dx = loc[0] - xx - A.x,
-              dy = loc[1] - yy - A.y,
-              dz = loc[2] - zz;
-            const dist = Math.sqrt(dx * dx + dy * dy + dz * dz + 0.015);
-            const angle = sat((N.x * dx + N.y * dy + N.z * dz) / dist);
-            const fade = sat(1 - (dist / (c ? c.lamp.radius : 9)) ** 4);
-            const power =
-              (Math.sqrt(
-                (c ? c.lamp.power * 3.8 : l.fire) * (0.012 + angle) * 0.36,
-              ) *
-                fade) /
-              dist;
             let ore = 0,
               lightness = 1,
               pale = 0,
               base = 1;
-            if (stone) {
+            {
               const U = rockP.array;
               const at = (n) =>
                 U[j * 3 + n] * (1 - u - v) +
@@ -232,55 +217,30 @@ export function fallback(canvas) {
               pale = sat((Y - 0.13) * 2) * 0.64;
               base = sat((Y + 0.5) * 1.52);
             }
-            const gloss = (1 - m.roughness) * Math.pow(angle, 8) * 0.22;
+            const gloss = (1 - m.roughness) * spec * 0.22;
             for (let n = 0; n < 3; n++) {
-              const a = stone
-                ? (1 - pale) * (bottom[n] * (1 - base) + body[n] * base) +
-                  pale * top[n]
-                : paint[n];
+              const a =
+                (1 - pale) * (bottom[n] * (1 - base) + body[n] * base) +
+                pale * top[n];
               const lit =
-                ambient + (direct * keyRGB[n]) / 220 + (power * light[n]) / 210;
+                ambient +
+                (direct * keyRGB[n]) / 220 +
+                (n === 0 ? red : n === 1 ? green : blue) / 210;
               let final =
                 (lightness * a * (1 - 0.3 * m.metalness) * lit +
                   mineral[n] * ore * (m.glow + 0.54) +
-                  gloss * light[n] * power) *
+                  gloss * 210) *
                 exposure;
               if (wire && !c && Math.min(u, v, 1 - u - v) < 0.012)
                 final = [236, 198, 136][n];
-              data[idx + n] = final * (1 - fog) + [50, 85, 107][n] * fog;
+              data[idx + n] = final;
             }
           }
         }
       }
     }
-    if (c) parts.forEach(plot);
-    else
-      plot(
-        {
-          kind: "rock",
-          x: 0,
-          y: 0,
-          z: 0,
-          w: 1,
-          h: 1,
-          d: 1,
-          roll: 0,
-          yaw: 0,
-          tone: 1,
-        },
-        0,
-      );
+    plot();
     ctx.putImageData(image, 0, 0);
-    if (c) {
-      const x = ox + zoom * loc[0],
-        y = oy - zoom * loc[1];
-      ctx.fillStyle = "#171822";
-      ctx.fillRect(x - 0.018 * zoom, 0, 0.036 * zoom, y);
-      ctx.fillRect(x - 0.17 * zoom, y - 0.28 * zoom, 0.34 * zoom, 0.54 * zoom);
-      ctx.fillStyle = c.lamp.power ? "#ffe9af" : "#302e29";
-      ctx.fillRect(x - 0.11 * zoom, y - 0.18 * zoom, 0.22 * zoom, 0.34 * zoom);
-      glow(ctx, x, y, zoom, c);
-    }
     return [single.userData.planes, single.attributes.position.count / 3];
   };
 }
