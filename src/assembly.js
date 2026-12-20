@@ -1,3 +1,4 @@
+import { crystalGeometry, gemAsset } from "./crystal.js";
 import { slice } from "./slice.js";
 import * as T from "three";
 import { room, caveDefaults, readCave, surface, names } from "./layout.js";
@@ -87,6 +88,7 @@ export function starter() {
 export function readAsset(o) {
   if (!o || typeof o.name !== "string" || o.name.length > 64)
     throw Error("素材名称无效");
+  if (o.gem) return gemAsset(o.name, o.gem, o.cluster === true);
   return asset(
     o.name,
     readRules(o.rock),
@@ -140,11 +142,13 @@ const cache = new WeakMap();
 export function geometry(o) {
   if (!cache.has(o)) {
     const s = o.rock.shape;
-    const g = o.shape
-      ? surface(o.shape)
-      : stoneGeometry(s)
-          .translate(0, -s.height / 2, 0)
-          .rotateY((s.rotation * Math.PI) / 180);
+    const g = o.gem
+      ? crystalGeometry(o)
+      : o.shape
+        ? surface(o.shape)
+        : stoneGeometry(s)
+            .translate(0, -s.height / 2, 0)
+            .rotateY((s.rotation * Math.PI) / 180);
     cache.set(o, g);
   }
   return cache.get(o);
@@ -199,7 +203,8 @@ export function visibleGeometry(o, c) {
 }
 export const directions = ["前", "后", "左", "右", "上", "下"];
 export function orient(o, i) {
-  const base = o.shape?.form === 5 ? 90 : o.shape?.form === 6 ? -90 : 0;
+  const base =
+    o.gem || o.shape?.form === 5 ? 90 : o.shape?.form === 6 ? -90 : 0;
   const [pitch, yaw] = [
     [base, 0],
     [base, 180],
@@ -243,4 +248,56 @@ export function enclosure() {
     cut: { enabled: true, z: 1.35 },
     view: { ...s.view, x: 0, y: 0, zoom: 0.91 },
   };
+}
+
+export function dimensions(o) {
+  if (!o.gem) return o.shape || o.rock.shape;
+  const v = geometry(o).boundingBox.getSize(new T.Vector3());
+  return { width: v.x, height: v.y, depth: v.z };
+}
+export function gallery() {
+  const s = enclosure();
+  Object.assign(s.lights[1], { power: 724.5, radius: 87.5, z: -13.7 });
+  Object.assign(s.paths, { mist: 81, offset: 14.5 });
+  Object.assign(s.view, { zoom: 0.5, x: 1.7, y: -0.9 });
+  Object.assign(s.items[0], { x: 1, y: -8.3 });
+  Object.assign(s.items[2], { x: -13.2, y: -6 });
+  Object.assign(s.items[3], { scale: 0.92, angle: 93, pitch: -23, yaw: 3 });
+  s.selected = 3;
+  s.cut.z = 1.75;
+  return s;
+}
+export function galleryAssets() {
+  return [
+    ["裂岩厅 · 4", 4, 35594, 21.5, 15.7, 69.3, 54, 21, 72, 9, 36],
+    ["裂岩厅 · 3", 4, 35594, 83.3, 57.4, 69.3, 54, 21, 72, 9, 36],
+    ["地板 · 3", 5, 35594, 43.2, 26, 86.2, 36, 6, 14, 22, -32],
+    ["地板 · 2", 5, 46532, 43.2, 6.4, 69.1, 36, 6, 33, 22, -32],
+  ].map(
+    ([
+      name,
+      form,
+      seed,
+      width,
+      height,
+      depth,
+      count,
+      levels,
+      rough,
+      taper,
+      lean,
+    ]) =>
+      asset(name, defaults("slate"), {
+        form,
+        seed,
+        width,
+        height,
+        depth,
+        count,
+        levels,
+        rough,
+        taper,
+        lean,
+      }),
+  );
 }

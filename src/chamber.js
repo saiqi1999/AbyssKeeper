@@ -1,3 +1,4 @@
+import { crystalMaterial } from "./crystal.js";
 import { visibleGeometry, matrix } from "./assembly.js";
 import * as T from "three";
 import { frame, surface } from "./layout.js";
@@ -163,16 +164,20 @@ export function makeChamber(renderer) {
         let m = objects.get(o);
         const g = visibleGeometry(o, c);
         if (!m) {
-          const material = new T.MeshStandardMaterial({ flatShading: true });
-          layerRock(material)(o.rock);
+          const material = o.gem
+            ? crystalMaterial(o.gem)
+            : new T.MeshStandardMaterial({ flatShading: true });
+          if (!o.gem) layerRock(material)(o.rock);
           m = new T.Mesh(g, material);
           m.userData.rock = material;
           m.userData.materials = [material, black];
           m.matrixAutoUpdate = false;
-          m.castShadow = m.receiveShadow = true;
+          m.castShadow = !o.gem || o.gem.material.clear < 90;
+          m.receiveShadow = true;
           scene.add(m);
           objects.set(o, m);
         }
+        if (o.gem) g.setAttribute("color", g.attributes.rockP);
         if (m.geometry !== g) {
           m.geometry.dispose();
           m.geometry = g;

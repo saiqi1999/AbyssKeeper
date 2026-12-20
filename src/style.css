@@ -1073,3 +1073,40 @@ body:not(.section) #switchPage,
   font-size: 13px;
   height: 34px;
 }
+.pages a {
+  padding-inline: 10px;
+}
+@media (max-width: 800px) {
+  .pages a {
+    padding-inline: 5px;
+  }
+  .brand {
+    display: none;
+  }
+  .actions button span {
+    display: none;
+  }
+}
+@media (max-width: 500px) {
+  .pages {
+    gap: 1px;
+    padding: 1px;
+  }
+  .pages a {
+    padding-inline: 3px;
+    font-size: 11px;
+  }
+  .actions {
+    gap: 3px;
+  }
+  .actions button {
+    font-size: 11px;
+    padding-inline: 3px;
+  }
+}
+@media (max-width: 355px) {
+  .pages a {
+    font-size: 10px;
+    padding-inline: 2px;
+  }
+}

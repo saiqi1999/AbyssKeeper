@@ -1,4 +1,13 @@
 import {
+  groups as crystalGroups,
+  fresh,
+  palettes,
+  palette,
+  readGem,
+  gemAsset,
+} from "./crystal.js";
+import { gallery, galleryAssets, dimensions } from "./assembly.js";
+import {
   sample,
   asset,
   builtins,
@@ -84,17 +93,34 @@ const identify = (d) =>
     JSON.stringify(defaults("slate"))
     ? defaults("slate")
     : d;
-let cutMode = location.hash === "#cutaway";
-const draftKey = () => (cutMode ? "cutDraft" : "scene4"),
-  slot = () => (cutMode ? "cutSave" : "roomSave4");
-const openRoom = () =>
-  load(draftKey(), readScene) || (cutMode ? enclosure() : starter());
-let arranging = location.hash === "#room" || cutMode,
+
+const gemRoute = () =>
+  ["#crystal", "#cluster"].includes(location.hash) ? location.hash : "";
+let gemPage = gemRoute(),
+  gem = load("gemDraft", readGem) || fresh();
+const cluster = () => gemPage === "#cluster";
+const crystalTabs = () =>
+  Object.fromEntries(
+    Object.entries(crystalGroups).filter(([k]) => cluster() || k !== "cluster"),
+  );
+const gemName = () => (cluster() ? "晶簇" : "单晶");
+const currentGem = (name = gemName()) => gemAsset(name, gem, cluster());
+let gemTab = cluster() ? "cluster" : "shape";
+const rooms = {
+  "#room": [starter, "scene4", "roomSave4", "第一室"],
+  "#cutaway": [enclosure, "cutDraft", "cutSave", "四面围合"],
+  "#gallery": [gallery, "galleryDraft", "gallerySave", "晶矿厅"],
+};
+let arranging = Object.hasOwn(rooms, location.hash),
+  roomHash = arranging ? location.hash : "#gallery",
   stageTab = "object";
+const draftKey = () => rooms[roomHash][1],
+  slot = () => rooms[roomHash][2];
+const openRoom = () => load(draftKey(), readScene) || rooms[roomHash][0]();
 let bench = load("bench4", readCave) || sample(),
   sceneData = openRoom();
 let library = load("materials4", (list) => list.map(readAsset)) || [];
-const defaultAssets = builtins();
+const defaultAssets = [...builtins(), ...galleryAssets()];
 const groupsForRoom = {
   object: ["物体", "房间物体", transform],
   library: ["素材", "素材库", {}],
@@ -140,9 +166,68 @@ function notify(t) {
   clearTimeout(timer);
   timer = setTimeout(() => $("toast").classList.remove("on"), 2300);
 }
+let sampleGem, gemStamp;
+function drawGem() {
+  const stamp = JSON.stringify([
+    gemPage,
+    gem.shape,
+    gem.material,
+    gem.color,
+    gem.cluster,
+  ]);
+  if (stamp !== gemStamp) {
+    sampleGem = instance(currentGem());
+    gemStamp = stamp;
+  }
+  const o = sampleGem,
+    v = gem.camera,
+    d = dimensions(o),
+    c = sample();
+  const rect = canvas.getBoundingClientRect(),
+    aspect = rect.width / rect.height;
+  if (!aspect || !isFinite(aspect)) return;
+  const f = frame({ ...c, items: [], view: { ...c.view, zoom: 1 } }, aspect);
+  o.scale = 0.73 * Math.min(f.w / Math.max(d.width, d.depth), f.h / d.height);
+  o.yaw = v.rotation;
+  o.pitch = v.pitch;
+  c.items = [o];
+  c.view = { zoom: v.zoom, x: 0, y: 0, ambient: 1.4, exposure: 1.45 };
+  c.paths = { ...c.paths, backdrop: 2, dark: v.dark };
+  c.lights = [
+    {
+      ...c.lights[0],
+      x: -4,
+      y: 5,
+      z: 4,
+      hue: v.hue,
+      power: v.light,
+      radius: 45,
+      shadow: 0,
+    },
+    {
+      ...c.lights[1],
+      hue: gem.color.edge,
+      x: 4,
+      y: 2,
+      z: -3,
+      power: 50,
+      shadow: 0,
+    },
+  ];
+  paint(defaults("slate"), mode, false, c);
+  $("markers").replaceChildren();
+  $("title").textContent = cluster()
+    ? "晶簇 · " + gem.cluster.count + " 枚"
+    : "单晶 · " + gem.shape.sides + " 棱";
+  $("stats").textContent =
+    [d.width, d.height, d.depth].map((x) => x.toFixed(2)).join(" × ") + " m";
+  $("size").textContent = canvas.width + " × " + canvas.height;
+  $("csm").textContent = "透明度 " + gem.material.clear + "%";
+}
 function draw() {
   raf = 0;
   if (!paint) return;
+  if (gemPage) return drawGem();
   const preview = arranging ? defaults("slate") : { ...r };
   if (!inCave) {
     const sh = preview.shape,
@@ -198,7 +283,7 @@ function draw() {
       ? "CPU"
       : "CSM 3 × " + r.light.resolution;
   if (arranging) {
-    $("title").textContent = cutMode ? "裂岩厅 · 四面围合" : "裂岩厅 · 第一室";
+    $("title").textContent = "裂岩厅 · " + rooms[roomHash][3];
     $("stats").textContent =
       c.items.length +
       " 个物体  ·  " +
@@ -238,6 +323,16 @@ function styleLabel(m) {
   );
 }
 function changed() {
+  if (gemPage) {
+    if (tab === "color")
+      $("preset").value =
+        Object.keys(palettes).find(
+          (k) => JSON.stringify(palette(k)) === JSON.stringify(gem.color),
+        ) || "";
+    save("gemDraft", gem);
+    refresh();
+    return;
+  }
   $("itemSize")?.update();
   save("draft");
   if (arranging) {
@@ -262,6 +357,7 @@ function field(k, [label, min, max, step, unit], override = null) {
   el.innerHTML = '<label for="' + name + '">' + label + "</label>";
   const group =
     override ||
+    (gemPage && gem[tab]) ||
     (tab === "object"
       ? c.items[c.selected]
       : tab === "lamp"
@@ -357,7 +453,8 @@ function field(k, [label, min, max, step, unit], override = null) {
       const seed = document.createElement("div");
       seed.className = "seed";
       const dice = document.createElement("button");
-      dice.innerHTML = icon("dice") + (inCave ? "换岩面" : "换一块");
+      dice.innerHTML =
+        icon("dice") + (gemPage ? "换种子" : inCave ? "换岩面" : "换一块");
       dice.id = "dice";
       dice.onclick = () => {
         group[k] = 1 + ((group[k] + Math.floor(Math.random() * 99998)) % 99999);
@@ -373,10 +470,17 @@ function field(k, [label, min, max, step, unit], override = null) {
 function show(g) {
   tab = g;
   refresh();
-  if (arranging) stageTab = g;
+  if (gemPage) gemTab = g;
+  else if (arranging) stageTab = g;
   else if (inCave) sectionTab = g;
   else rockTab = g;
-  const groups = arranging ? groupsForRoom : inCave ? caveGroups : controls;
+  const groups = gemPage
+    ? crystalTabs()
+    : arranging
+      ? groupsForRoom
+      : inCave
+        ? caveGroups
+        : controls;
   for (const t of $("tabs").children)
     t.setAttribute("aria-pressed", t.id === "tab-" + g);
   $("caption").textContent = groups[g][1];
@@ -475,7 +579,17 @@ function show(g) {
   });
   const help = document.createElement("p");
   help.id = "help";
-  if (inCave) {
+  if (gemPage) {
+    help.textContent = {
+      shape:
+        "尖端长度按总高度计算。平顶比例调到 0 可得到尖顶。两个页面共用同一套单晶参数。",
+      cluster:
+        "半径指晶根和晶尖的分布范围。顶部比底部大时向外展开，反之向内收拢。",
+      material: "自发光只改变晶面亮度。透明度采用混合近似，不模拟折射。",
+      color: "从晶根到尖端分段渐变。反光色控制棱边高光。",
+      camera: "拖动晶体可水平旋转。预览灯光和镜头不会带入房间。",
+    }[g];
+  } else if (inCave) {
     help.textContent = {
       room: "切换形态会载入该形态的默认尺寸。地板、天花板和石块可单独存为素材。",
       lamp: "选中灯后拖动圆点。前后位置以岩体中心为零，正值朝向镜头。最多四盏。简化预览不显示阴影。",
@@ -493,16 +607,23 @@ function show(g) {
   $("scroll").scrollTop = 0;
 }
 
-for (const [k, [title]] of Object.entries(presets))
-  $("preset").add(new Option(title, k));
 function loadUI() {
-  $("roomPage").href = cutMode ? "#cutaway" : "#room";
-  document.body.classList.toggle("section", inCave);
+  $("roomPage").href = roomHash;
+  document.body.classList.toggle("section", inCave || !!gemPage);
+  $("preset").replaceChildren();
+  if (gemPage) {
+    $("preset").add(new Option("选择配色", ""));
+    for (const k of Object.keys(palettes)) $("preset").add(new Option(k, k));
+  } else
+    for (const [k, [title]] of Object.entries(presets))
+      $("preset").add(new Option(title, k));
   document.body.classList.toggle("arranging", arranging);
   $("example").hidden = !inCave || arranging;
   $("collect").hidden = arranging;
   for (const [key, isActive] of [
-    ["rockPage", !inCave],
+    ["rockPage", !inCave && !gemPage],
+    ["crystalPage", gemPage === "#crystal"],
+    ["clusterPage", cluster()],
     ["cavePage", inCave && !arranging],
     ["roomPage", arranging],
   ]) {
@@ -531,11 +652,25 @@ function loadUI() {
     : load("baseline"));
   $("tabs").replaceChildren();
   for (const [k, [title]] of Object.entries(
-    arranging ? groupsForRoom : inCave ? caveGroups : controls,
+    gemPage
+      ? crystalTabs()
+      : arranging
+        ? groupsForRoom
+        : inCave
+          ? caveGroups
+          : controls,
   )) {
     const btn = document.createElement("button");
     btn.innerHTML =
-      icon(k === "object" ? "mesh" : k === "library" ? "shape" : k) + title;
+      icon(
+        k === "cluster"
+          ? "mesh"
+          : k === "object"
+            ? "mesh"
+            : k === "library"
+              ? "shape"
+              : k,
+      ) + title;
     btn.id = "tab-" + k;
     btn.onclick = () => show(k);
     $("tabs").append(btn);
@@ -543,7 +678,7 @@ function loadUI() {
   if (arranging) {
     $("serial").textContent = "ROOM / 003";
     $("save").lastChild.textContent = "保存房间";
-    $("reset").title = cutMode ? "恢复四面围合" : "恢复第一室";
+    $("reset").title = "恢复" + rooms[roomHash][3];
     $("restore").disabled = !load(slot(), readScene);
     $("saveNote").textContent = "房间自动暂存 · 导出包含所有已放置素材";
     $("copy").title = "复制完整房间";
@@ -551,26 +686,60 @@ function loadUI() {
     $("switchPage").textContent = "制作素材";
     $("canvas").setAttribute("aria-label", "房间编排，点选并拖动物体");
   }
+  if (gemPage) {
+    $("preset").value =
+      Object.keys(palettes).find(
+        (k) => JSON.stringify(palette(k)) === JSON.stringify(gem.color),
+      ) || "";
+    $("preset").setAttribute("aria-label", "晶体配色");
+    $("serial").textContent = cluster() ? "CLUSTER  /  02" : "CRYSTAL  /  01";
+    $("instruction").textContent = "水平拖动旋转";
+    $("canvas").setAttribute("aria-label", gemName() + "预览");
+    $("switchPage").href = cluster() ? roomHash : "#cluster";
+    $("switchPage").textContent = cluster() ? "进入房间编排" : "生成晶簇 →";
+    $("reset").title = cluster() ? "重置晶簇分布" : "重置单晶";
+    $("save").lastChild.textContent = "保存晶体";
+    $("saveNote").textContent = "单晶与晶簇同步 · 存为素材后可在房间放入";
+    $("copy").title = "复制晶体参数";
+    $("restore").disabled = !load("gemSaved", readGem);
+    show(gemTab);
+    changed();
+    return;
+  }
+  $("preset").setAttribute("aria-label", "岩样预设");
   show(arranging ? stageTab : inCave ? sectionTab : rockTab);
   changed();
 }
 window.addEventListener("hashchange", () => {
-  const mode = location.hash === "#cutaway";
-  arranging = location.hash === "#room" || mode;
-  if (arranging && mode !== cutMode) {
-    cutMode = mode;
+  const gemPageBefore = gemPage;
+  gemPage = gemRoute();
+  gemTab = cluster() ? "cluster" : "shape";
+  arranging = Object.hasOwn(rooms, location.hash);
+  if (arranging && roomHash !== location.hash) {
+    roomHash = location.hash;
     sceneData = openRoom();
     stageTab = "object";
   }
+  if (arranging && gemPageBefore) stageTab = "library";
   c = arranging ? sceneData : bench;
   inCave = arranging || location.hash === "#cave";
   loadUI();
 });
 $("preset").onchange = () => {
+  if (gemPage) {
+    if ($("preset").value) gem.color = palette($("preset").value);
+    loadUI();
+    return;
+  }
   r = defaults($("preset").value);
   loadUI();
 };
 $("groupReset").onclick = () => {
+  if (gemPage) {
+    gem[tab] = fresh()[tab];
+    loadUI();
+    return;
+  }
   if (tab === "lamp") c.lights[c.active] = lamp(c.active);
   else if (tab === "room") c.room = room(c.room.form);
   else if (inCave) c[tab] = sample()[tab];
@@ -579,39 +748,54 @@ $("groupReset").onclick = () => {
   changed();
 };
 $("reset").onclick = () => {
+  if (gemPage) {
+    if (cluster()) gem.cluster = fresh().cluster;
+    else gem = { ...fresh(), cluster: gem.cluster };
+    loadUI();
+    return;
+  }
   if (arranging) {
     if (!confirm("恢复示例房间？当前编排会被替换，已保存的房间不受影响。"))
       return;
-    c = cutMode ? enclosure() : starter();
+    c = rooms[roomHash][0]();
   } else if (inCave) c = sample();
   else r = defaults(r.preset);
   loadUI();
   notify(
     arranging
-      ? "已恢复第一室"
+      ? "已恢复" + rooms[roomHash][3]
       : inCave
         ? "已重置洞穴，保留当前岩样"
         : "已还原当前预设",
   );
 };
 $("save").onclick = () => {
-  const ok = arranging
-    ? save(slot(), c)
-    : inCave
-      ? save("savedSurface2", sectionData())
-      : save("baseline");
+  const ok = gemPage
+    ? save("gemSaved", gem)
+    : arranging
+      ? save(slot(), c)
+      : inCave
+        ? save("savedSurface2", sectionData())
+        : save("baseline");
   if (ok) {
     $("restore").disabled = false;
     notify(
-      arranging
-        ? "房间已保存"
-        : inCave
-          ? "洞穴与岩样已在本机保存"
-          : "已保存本机基准 · 可随时读取",
+      gemPage
+        ? "已保存单晶与晶簇"
+        : arranging
+          ? "房间已保存"
+          : inCave
+            ? "洞穴与岩样已在本机保存"
+            : "已保存本机基准 · 可随时读取",
     );
   } else notify("保存失败，请导出 JSON");
 };
 $("restore").onclick = () => {
+  if (gemPage) {
+    gem = load("gemSaved", readGem) || gem;
+    loadUI();
+    return;
+  }
   if (arranging) {
     const d = load(slot(), readScene);
     if (d) {
@@ -650,7 +834,7 @@ let drag;
 canvas.onpointerdown = (e) => {
   if (!e.isPrimary) return;
   canvas.setPointerCapture(e.pointerId);
-  drag = [e.clientX, r.shape.rotation];
+  drag = [e.clientX, gemPage ? gem.camera.rotation : r.shape.rotation];
   if (inCave) {
     const b = canvas.getBoundingClientRect(),
       f = frame(c, b.width / b.height);
@@ -725,6 +909,17 @@ canvas.onpointermove = (e) => {
   const a = Math.round(
     drag[1] + ((e.clientX - drag[0]) * 180) / canvas.clientWidth,
   );
+  if (gemPage) {
+    gem.camera.rotation = ((((a + 180) % 360) + 360) % 360) - 180;
+    if (tab === "camera") {
+      const t = $("camera-rotation"),
+        bar = t.closest(".field").querySelector("input[type=range]");
+      t.value = bar.value = gem.camera.rotation;
+      bar.style.setProperty("--pct", (gem.camera.rotation + 180) / 3.6 + "%");
+    }
+    changed();
+    return;
+  }
   r.shape.rotation = ((((a + 180) % 360) + 360) % 360) - 180;
   if (tab === "shape") {
     const t = $("shape-rotation"),
@@ -749,22 +944,26 @@ $("shot").onclick = () => {
     blob
       ? download(
           blob,
-          (arranging
-            ? "room-1"
-            : inCave
-              ? "cave-" + c.room.seed
-              : "rock-" + r.shape.seed) + ".png",
+          (gemPage
+            ? gemPage.slice(1)
+            : arranging
+              ? "room-1"
+              : inCave
+                ? "cave-" + c.room.seed
+                : "rock-" + r.shape.seed) + ".png",
         )
       : notify("无法输出图片"),
   );
 };
 const parameterText = () =>
   JSON.stringify(
-    arranging
-      ? { format: "abyss-keeper/room-1", scene: c, assets: library }
-      : inCave
-        ? sectionData()
-        : r,
+    gemPage
+      ? { format: "abyss-keeper/crystal-1", gem, cluster: cluster() }
+      : arranging
+        ? { format: "abyss-keeper/room-1", scene: c, assets: library }
+        : inCave
+          ? sectionData()
+          : r,
     null,
     2,
   ) + "\n";
@@ -789,7 +988,13 @@ $("copy").onclick = async () => {
 $("export").onclick = () =>
   download(
     new Blob([parameterText()], { type: "application/json" }),
-    arranging ? "room.json" : inCave ? "cave.json" : "rules.json",
+    gemPage
+      ? "crystal.json"
+      : arranging
+        ? "room.json"
+        : inCave
+          ? "cave.json"
+          : "rules.json",
   );
 $("import").onclick = () => $("file").click();
 $("file").onchange = async () => {
@@ -798,6 +1003,14 @@ $("file").onchange = async () => {
   try {
     if (f.size > 4194304) throw Error("文件超过 4 MB");
     const data = JSON.parse(await f.text());
+    if (data.format === "abyss-keeper/crystal-1") {
+      gem = readGem(data.gem);
+      save("gemDraft", gem);
+      const target = data.cluster ? "#cluster" : "#crystal";
+      if (location.hash !== target) location.hash = target;
+      else loadUI();
+      return;
+    }
     if (data.format === "abyss-keeper/room-1") {
       const next = readScene(data.scene),
         incoming = (data.assets || []).map(readAsset);
@@ -807,16 +1020,22 @@ $("file").onchange = async () => {
       );
       if (!save("materials4", updated)) throw Error("素材存储空间不足");
       library = updated;
+      gemPage = "";
       sceneData = next;
       c = next;
       arranging = inCave = true;
-      location.hash = cutMode ? "#cutaway" : "#room";
+      location.hash = roomHash;
       loadUI();
       notify("已载入房间与素材");
       return;
     }
     if (data.format === "abyss-keeper/cave-1") {
       r = identify(readRules(data.rock));
+      if (gemPage) {
+        save("draft");
+        location.hash = "#rock";
+        return;
+      }
       loadUI();
       notify("已提取旧版岩样，保留当前连续岩体");
       return;
@@ -824,11 +1043,19 @@ $("file").onchange = async () => {
     if (data.format === "abyss-keeper/cave-2") {
       const next = readSection(data);
       r = next.rock;
+      gemPage = "";
       bench = c = next.cave;
       arranging = false;
       inCave = true;
       location.hash = "#cave";
-    } else r = identify(readRules(data));
+    } else {
+      r = identify(readRules(data));
+      if (gemPage) {
+        save("draft");
+        location.hash = "#rock";
+        return;
+      }
+    }
     loadUI();
     notify("规则已导入");
   } catch (e) {
@@ -846,7 +1073,7 @@ $("example").onclick = () => {
 };
 $("collect").onclick = () => {
   $("assetName").value =
-    (inCave ? names[c.room.form] : presets[r.preset][0]) +
+    (gemPage ? gemName() : inCave ? names[c.room.form] : presets[r.preset][0]) +
     " · " +
     (library.length + 1);
   $("newAsset").showModal();
@@ -857,7 +1084,10 @@ $("assetForm").onsubmit = (e) => {
   e.preventDefault();
   const name = $("assetName").value.trim();
   if (!name) return;
-  const next = [asset(name, r, inCave ? c.room : null), ...library];
+  const next = [
+    gemPage ? currentGem(name) : asset(name, r, inCave ? c.room : null),
+    ...library,
+  ];
   $("newAsset").close();
   if (save("materials4", next)) {
     library = next;
@@ -882,7 +1112,7 @@ function panel() {
     return b;
   };
   const size = (o) => {
-    const d = o.shape || o.rock.shape;
+    const d = dimensions(o);
     return (
       [d.width, d.height, d.depth]
         .map((n) => +(n * (o.scale || 1)).toFixed(2))
@@ -890,7 +1120,7 @@ function panel() {
     );
   };
   function focus(o) {
-    const d = o.shape || o.rock.shape;
+    const d = dimensions(o);
     const m = matrix(o).elements;
     const extent = (i) =>
       Math.abs(m[i]) * d.width +
@@ -914,7 +1144,7 @@ function panel() {
     if (c.items.length >= 150) return notify("已达到 150 件上限");
     c.selected = c.items.length;
     c.items.push(o);
-    const d = o.shape || o.rock.shape;
+    const d = dimensions(o);
     if (Math.max(d.width, d.height) * o.scale * c.view.zoom > 22) focus(o);
     show("object");
   }
@@ -936,13 +1166,32 @@ function panel() {
               c.cut.enabled
                 ? Math.max(
                     -150,
-                    Math.min(150, Math.floor(c.cut.z * 10) / 10 - 0.5),
+                    Math.min(
+                      150,
+                      Math.floor(
+                        (c.cut.z -
+                          (a.gem ? dimensions(a).depth / 2 + 0.05 : 0.5)) *
+                          10,
+                      ) / 10,
+                    ),
                   )
                 : 3,
             ),
           ),
         "primary",
       );
+      if (i >= 0 && a.gem)
+        button(line, "调参", () => {
+          if (
+            !confirm(
+              "将这份素材载入晶体工坊？当前晶体草稿会被替换，已保存的素材和房间不变。",
+            )
+          )
+            return;
+          gem = readGem(a.gem);
+          save("gemDraft", gem);
+          location.hash = a.cluster ? "#cluster" : "#crystal";
+        });
       if (i >= 0)
         button(line, "移除", () => {
           if (!confirm("从素材库移除「" + a.name + "」？已放置的实例会保留。"))
@@ -959,10 +1208,13 @@ function panel() {
       "p",
       library.length
         ? "本机素材 · " + library.length
-        : "在岩样工坊或洞穴切面点击「存为素材」即可加入。",
+        : "在晶体或岩石页面点击「存为素材」即可加入。",
       "subnote",
     );
     library.forEach(row);
+    node(root, "p", "当前晶体 · 实时预设", "subnote");
+    row(gemAsset("单晶", gem, false), -1);
+    row(gemAsset("晶簇", gem, true), -1);
     node(root, "p", "内置素材", "subnote");
     defaultAssets.forEach((a) => row(a, -1));
   } else {
@@ -977,9 +1229,12 @@ function panel() {
       }
     });
     const tools = node(root, "div", "", "objectActions");
-    button(tools, cutMode ? "切回第一室" : "四面围合示例", () => {
-      location.hash = cutMode ? "#room" : "#cutaway";
-    });
+    const select = node(tools, "select", "", "itemSelect");
+    select.setAttribute("aria-label", "切换房间草稿");
+    for (const [key, value] of Object.entries(rooms))
+      select.add(new Option(value[3], key));
+    select.value = roomHash;
+    select.onchange = () => (location.hash = select.value);
     const toggle = button(
       tools,
       c.cut.enabled ? "黑色剖切 · 开" : "黑色剖切 · 关",

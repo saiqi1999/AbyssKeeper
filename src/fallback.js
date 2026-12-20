@@ -102,6 +102,8 @@ export function fallback(canvas) {
       E = new T.Vector3(),
       N = new T.Vector3();
     function plot(o) {
+      const gem = o?.gem,
+        edge = gem && rgb(gem.color.edge);
       const rule = o ? o.rock : r,
         s = rule.shape,
         m = rule.material;
@@ -157,7 +159,11 @@ export function fallback(canvas) {
             const k = py * W + px,
               idx = k * 4;
             const zz = A.z + D.z * u + E.z * v;
-            if (zz <= buffer[k]) continue;
+            if (
+              zz <= buffer[k] ||
+              (gem?.material.clear === 100 && !(j >= geo.userData.capStart))
+            )
+              continue;
             buffer[k] = zz;
             if (j >= geo.userData.capStart) {
               data[idx] = data[idx + 1] = data[idx + 2] = 0;
@@ -182,6 +188,28 @@ export function fallback(canvas) {
               green += q * L.col[1];
               blue += q * L.col[2];
               spec += q * Math.pow(angle, 8);
+            }
+            if (gem) {
+              const mat = gem.material,
+                F = rockP.array,
+                alpha = 1 - mat.clear * 0.01;
+              for (let n = 0; n < 3; n++) {
+                const a = 3 * j + n;
+                const pigment = Math.max(
+                  0,
+                  F[a] * (1 - u - v) + F[a + 3] * u + F[a + 6] * v,
+                );
+                const light = (n === 0 ? red : n === 1 ? green : blue) / 255;
+                const br =
+                  pigment *
+                    (ambient + light * (1 - mat.metalness * 0.6) + mat.glow) +
+                  spec * (1 - mat.roughness) * 0.4;
+                const tone =
+                  255 * Math.pow(br / (0.8 + br), 0.55) +
+                  edge[n] * mat.rim * 0.02 * (1 - N.z) ** 2.5;
+                data[idx + n] = data[idx + n] * (1 - alpha) + tone * alpha;
+              }
+              continue;
             }
             let ore = 0,
               lightness = 1,
@@ -247,7 +275,10 @@ export function fallback(canvas) {
       }
     }
     if (c?.items) {
-      for (const o of c.items) if (!o.hidden) plot(o);
+      for (const o of [...c.items].sort(
+        (a, b) => Number(!!a.gem) - Number(!!b.gem) || a.z - b.z,
+      ))
+        if (!o.hidden) plot(o);
     } else plot();
     ctx.putImageData(image, 0, 0);
     return [single.userData.planes, single.attributes.position.count / 3];

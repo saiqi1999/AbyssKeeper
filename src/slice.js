@@ -21,7 +21,7 @@ export function slice(source, world, z) {
   const pos = [],
     tex = [],
     tones = [],
-    segments = [];
+    parts = new Map();
   const point = (i) => new T.Vector3().fromBufferAttribute(p, i);
   const coord = (i) => new T.Vector3().fromBufferAttribute(uv, i);
   for (let i = 0; i < p.count; i += 3) {
@@ -39,8 +39,11 @@ export function slice(source, world, z) {
       poly.push([q, coord(u).lerp(coord(v), t)]);
       edge.push(q.clone().applyMatrix4(m));
     }
-    if (edge.length === 2 && edge[0].y !== edge[1].y)
-      segments.push(edge.sort((a, b) => a.y - b.y));
+    if (edge.length === 2 && edge[0].y !== edge[1].y) {
+      const part = source.userData.crystal ? shade.getX(i) : 0;
+      if (!parts.has(part)) parts.set(part, []);
+      parts.get(part).push(edge.sort((a, b) => a.y - b.y));
+    }
     for (let j = 2; j < poly.length; j++)
       for (let [q, st] of [poly[0], poly[j - 1], poly[j]]) {
         pos.push(q.x, q.y, q.z);
@@ -50,39 +53,42 @@ export function slice(source, world, z) {
   }
   const capStart = tones.length;
   // Even-odd scan conversion into trapezoids preserves holes and disjoint islands.
-  const inv = m.clone().invert(),
-    levels = [...new Set(segments.flat().map((p) => p.y))].sort(
-      (a, b) => a - b,
-    );
-  const at = ([a, b], y) => a.x + ((b.x - a.x) * (y - a.y)) / (b.y - a.y);
-  const events = segments.sort((a, b) => a[0].y - b[0].y);
-  let active = [],
-    cursor = 0;
-  function tri(a, b, c) {
-    if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) <= 1e-14) return;
-    for (const q of [a, b, c]) {
-      const v = q.clone().applyMatrix4(inv);
-      pos.push(v.x, v.y, v.z);
-      tex.push(0, 0, 0);
-      tones.push(0);
+  for (const segments of parts.values()) {
+    const inv = m.clone().invert(),
+      levels = [...new Set(segments.flat().map((p) => p.y))].sort(
+        (a, b) => a - b,
+      );
+    const at = ([a, b], y) => a.x + ((b.x - a.x) * (y - a.y)) / (b.y - a.y);
+    const events = segments.sort((a, b) => a[0].y - b[0].y);
+    let active = [],
+      cursor = 0;
+    function tri(a, b, c) {
+      if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) <= 1e-14)
+        return;
+      for (const q of [a, b, c]) {
+        const v = q.clone().applyMatrix4(inv);
+        pos.push(v.x, v.y, v.z);
+        tex.push(0, 0, 0);
+        tones.push(0);
+      }
     }
-  }
-  for (let i = 1; i < levels.length; i++) {
-    const low = levels[i - 1],
-      high = levels[i],
-      mid = (low + high) / 2;
-    active = active.filter((s) => s[1].y > low);
-    while (cursor < events.length && events[cursor][0].y <= low)
-      active.push(events[cursor++]);
-    active.sort((a, b) => at(a, mid) - at(b, mid));
-    for (let j = 1; j < active.length; j += 2) {
-      const v = (index, y) => new T.Vector3(at(active[index], y), y, z);
-      const a = v(j - 1, low),
-        b = v(j, low),
-        c = v(j, high),
-        d = v(j - 1, high);
-      tri(a, b, c);
-      tri(a, c, d);
+    for (let i = 1; i < levels.length; i++) {
+      const low = levels[i - 1],
+        high = levels[i],
+        mid = (low + high) / 2;
+      active = active.filter((s) => s[1].y > low);
+      while (cursor < events.length && events[cursor][0].y <= low)
+        active.push(events[cursor++]);
+      active.sort((a, b) => at(a, mid) - at(b, mid));
+      for (let j = 1; j < active.length; j += 2) {
+        const v = (index, y) => new T.Vector3(at(active[index], y), y, z);
+        const a = v(j - 1, low),
+          b = v(j, low),
+          c = v(j, high),
+          d = v(j - 1, high);
+        tri(a, b, c);
+        tri(a, c, d);
+      }
     }
   }
   const g = new T.BufferGeometry();
