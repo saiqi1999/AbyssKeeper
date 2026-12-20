@@ -1,6 +1,7 @@
 import * as T from "three";
 import { CSM } from "three/addons/csm/CSM.js";
 import { stoneGeometry, random, layerRock } from "./stone.js";
+import { makeChamber } from "./chamber.js";
 
 const rad = T.MathUtils.degToRad;
 const color = (x) => new T.Color(x);
@@ -201,7 +202,8 @@ export function stage(canvas) {
   let prev = "",
     dim = "",
     res = 1024;
-  function render(r, mode, wire) {
+  let room;
+  function render(r, mode, wire, section) {
     const s = r.shape,
       l = r.light,
       c = r.camera;
@@ -213,6 +215,11 @@ export function stage(canvas) {
       renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
       renderer.setSize(d.width, d.height, false);
       dim = size;
+    }
+    if (section) {
+      room ??= makeChamber(renderer);
+      room(r, section);
+      return [];
     }
     const h = Math.max(4.82, 5.75 / aspect) / c.zoom;
     camera.top = h / 2;

@@ -171,6 +171,9 @@ export function layerRock(mat) {
       stone*=max(.12,1.+facet*r_variation+grit*r_grain);
       stone*=1.-seam*min(1.,r_vein*2.)*.69;
       diffuseColor.rgb=mix(stone,r_mineral*(.6+fine*.7),ore);
+      #ifdef USE_COLOR
+        diffuseColor.rgb*=vColor.rgb;
+      #endif
     `,
         )
         .replace(
@@ -184,6 +187,9 @@ export function layerRock(mat) {
           "#include <emissivemap_fragment>",
           `
       totalEmissiveRadiance+=r_mineral*ore*r_glow;
+      #ifdef USE_COLOR
+        totalEmissiveRadiance*=vColor.rgb;
+      #endif
     `,
         );
   };

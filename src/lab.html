@@ -12,7 +12,10 @@
   <div class="brand"><svg viewBox="0 0 36 40" width="34" height="38" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M18 2 34 11 31 29 18 38 5 29 2 11Z M2 11 13 15 18 38 23 15 34 11 M13 15 18 2 23 15 M9 9 6 12 10 26 15 31 M27 9 30 12 26 26 21 31"/></svg>
    <div><b>ABYSS KEEPER</b><small>深渊管理人</small></div>
   </div>
-  <span class="slash"></span><h1>岩样工坊</h1>
+  <div class="pages" aria-label="工作视图">
+    <a href="#rock" id="rockPage">岩样工坊</a>
+    <a href="#cave" id="cavePage">洞穴切面</a>
+  </div>
   <div class="actions">
     <button id="import" title="从 JSON 导入规则" data-icon="up">导入<span>规则</span></button>
     <input type="file" id="file" hidden accept=".json,application/json">
@@ -24,7 +27,7 @@
     <div id="stage">
       <canvas id="canvas" aria-label="洞穴岩石实时预览，水平拖动调整岩石朝向"></canvas>
       <div class="info">
-        <div class="serial">ROCK <em>/</em> 001</div>
+        <div class="serial" id="serial">ROCK <em>/</em> 001</div>
         <h2 id="title"></h2>
         <div id="stats"></div>
       </div>
@@ -32,15 +35,16 @@
         <button data-icon="mesh" id="wire" title="显示切面边缘" aria-label="显示切面边缘" aria-pressed="false"></button>
         <button data-icon="pic" id="shot" title="保存无界面 PNG" aria-label="保存无界面 PNG"></button>
       </div>
-      <div class="hint"><span data-icon="rotate"></span>拖动旋转岩石</div>
-      <div class="mode"><button id="cave" aria-pressed="true">洞穴</button><button id="plain" aria-pressed="false">素景</button></div>
-      <div id="error" hidden>无法启动 3D 预览。请用支持 WebGL 2 的浏览器打开本地 HTML。</div>
+      <div class="hint"><span data-icon="rotate"></span><span id="instruction">拖动旋转岩石</span></div>
+      <a id="switchPage" href="#cave">查看洞穴切面</a>
+      <div class="mode"><button id="mode-cave" aria-pressed="true">洞景</button><button id="mode-plain" aria-pressed="false">素景</button></div>
+      <div id="error" hidden>预览未启动，请在支持 WebGL 2 的浏览器打开。</div>
     </div>
-    <div class="foot"><span><i></i> 水平正交</span><span>LOW POLY</span><span>PBR</span><span id="csm"></span><span id="size"></span></div>
+    <div class="foot"><span><i></i> 水平正交</span><span>LOW POLY</span><span id="model">PBR</span><span id="csm"></span><span id="size"></span></div>
   </div>
   <aside>
     <div class="tools">
-      <label class="preset">岩样预设<select id="preset" aria-label="岩样预设"></select></label>
+      <label class="preset"><span id="presetTitle">岩样预设</span><select id="preset" aria-label="岩样预设"></select></label>
       <button data-icon="refresh" id="reset" title="重置整套预设">重置</button>
     </div>
     <nav id="tabs" aria-label="参数分类"></nav>
@@ -60,7 +64,7 @@
 <dialog id="manual" aria-labelledby="copyTitle">
   <strong id="copyTitle">复制当前参数</strong>
   <p>浏览器未允许直接写入剪贴板。长按下方文本，选择「全选」后复制。</p>
-  <textarea id="parameters" aria-label="当前岩样参数" readonly spellcheck="false"></textarea>
+  <textarea id="parameters" aria-label="当前参数" readonly spellcheck="false"></textarea>
   <form method="dialog"><button type="button" id="selectAll">全选参数</button><button class="primary">关闭</button></form>
 </dialog>
 <output id="toast" role="status"></output>

@@ -1,0 +1,52 @@
+{
+  "format": "abyss-keeper/rock-1",
+  "preset": "basalt",
+  "shape": {
+    "seed": 37499,
+    "width": 1.8,
+    "height": 1.49,
+    "depth": 1.66,
+    "facets": 23,
+    "angularity": 0.83,
+    "fracture": 0.93,
+    "rotation": 15
+  },
+  "material": {
+    "roughness": 0.95,
+    "metalness": 0.1,
+    "relief": 0.29,
+    "pixels": 64,
+    "grain": 0.22,
+    "vein": 0.29,
+    "glow": 0.24
+  },
+  "color": {
+    "body": "#546a83",
+    "lower": "#24263a",
+    "upper": "#98978d",
+    "mineral": "#999999",
+    "variation": 0.31
+  },
+  "light": {
+    "key": "#8f661b",
+    "power": 10,
+    "azimuth": 180,
+    "elevation": 48,
+    "fill": "#ffffff",
+    "ambient": 1.22,
+    "rim": "#000000",
+    "back": 8.8,
+    "torch": "#ff984a",
+    "fire": 30,
+    "shafts": 0.38,
+    "shadow": 0.84,
+    "bias": 0,
+    "resolution": 1024
+  },
+  "camera": {
+    "zoom": 1,
+    "x": 0,
+    "y": 0,
+    "exposure": 0.62
+  }
+}

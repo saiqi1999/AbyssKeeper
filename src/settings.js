@@ -1,5 +1,16 @@
 import base from "./rules.json" with { type: "json" };
+import slate from "./slate.json" with { type: "json" };
 export const presets = {
+  slate: [
+    "银脉岩 · 37499",
+    {
+      shape: slate.shape,
+      material: slate.material,
+      color: slate.color,
+      light: slate.light,
+      camera: slate.camera,
+    },
+  ],
   basalt: ["鎏金玄武岩", {}],
   frost: [
     "冰川青晶岩",

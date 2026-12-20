@@ -1,8 +1,14 @@
 import { defaults, presets, readRules, controls } from "./settings.js";
 import { stage } from "./stage.js";
 
+import { caveDefaults, caveGroups, readCave, frame } from "./layout.js";
+import { fallback } from "./fallback.js";
 const $ = (id) => document.getElementById(id);
 const icons = {
+  room: "M2 19V9l5-5h9l6 5v10H2ZM5 19v-5l4-5h6l4 5v5",
+  paths: "M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4m12-8 4 4-4 4",
+  lamp: "M5 20h14M8 20 6 9h12l-2 11M5 9l4-4h6l4 4M10 5V2h4v3M12 13v3",
+  view: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6m5-3h8M12 8v8",
   copy: "M8 8h13v13H8ZM4 16H3V3h13v1",
   up: "M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5",
   down: "M12 3v13m-5-5 5 5 5-5M4 15v5h16v-5",
@@ -35,23 +41,46 @@ const revision = Array.from(JSON.stringify(defaults())).reduce(
   2166136261,
 );
 const prefix = "abyss.rock.v1." + revision + ".";
-function load(k) {
+function load(k, parse = readRules) {
   try {
-    return readRules(JSON.parse(localStorage.getItem(prefix + k)));
+    return parse(JSON.parse(localStorage.getItem(prefix + k)));
   } catch {
     return null;
   }
 }
-function save(k) {
+function save(k, data = r) {
   try {
-    localStorage.setItem(prefix + k, JSON.stringify(r));
+    localStorage.setItem(prefix + k, JSON.stringify(data));
     return true;
   } catch {
     $("saveNote").textContent = "浏览器存储不可用，请导出 JSON";
     return false;
   }
 }
-let r = load("draft") || defaults(),
+const sectionData = () => ({ format: "abyss-keeper/cave-1", rock: r, cave: c });
+function readSection(data) {
+  if (data?.format !== "abyss-keeper/cave-1") throw Error("请选择洞穴参数");
+  return { rock: readRules(data.rock), cave: readCave(data.cave) };
+}
+const identify = (d) =>
+  d.preset === "basalt" &&
+  JSON.stringify({ ...d, preset: "slate" }) ===
+    JSON.stringify(defaults("slate"))
+    ? defaults("slate")
+    : d;
+const stored = load("draft");
+const firstVisit = !load("visited", (v) => v === true);
+let r = identify(
+    !stored ||
+      (firstVisit && JSON.stringify(stored) === JSON.stringify(defaults()))
+      ? defaults("slate")
+      : stored,
+  ),
+  c = load("section", readCave) || caveDefaults(),
+  inCave = location.hash === "#cave",
+  rockTab = "shape",
+  sectionTab = "room",
+  soft = false,
   tab = "shape",
   mode = "cave",
   wire = false,
@@ -60,7 +89,13 @@ let r = load("draft") || defaults(),
 const canvas = $("canvas");
 let paint;
 try {
-  paint = stage(canvas);
+  soft = !canvas.getContext("webgl2", {
+    antialias: true,
+    preserveDrawingBuffer: true,
+    alpha: false,
+  });
+  paint = soft ? fallback(canvas) : stage(canvas);
+  if (soft) $("model").textContent = "简化预览";
 } catch (e) {
   $("error").hidden = false;
   console.error(e);
@@ -74,17 +109,47 @@ function notify(t) {
 function draw() {
   raf = 0;
   if (!paint) return;
-  const result = paint(r, mode, wire);
+  const result = paint(r, mode, wire, inCave ? c : null);
   if (!result) return;
-  $("stats").textContent = result[0] + " 个切面  ·  " + result[1] + " 个三角形";
-  $("csm").textContent = "CSM 3 × " + r.light.resolution;
+  $("stats").textContent = inCave
+    ? c.room.width +
+      " × " +
+      c.room.height +
+      " m  ·  " +
+      (soft ? "简化预览" : "单灯照明")
+    : (soft ? "简化预览 · " : "") +
+      result[0] +
+      " 个切面  ·  " +
+      result[1] +
+      " 个三角形";
+  $("csm").textContent = inCave
+    ? "洞穴种子 " + c.room.seed
+    : soft
+      ? "CPU"
+      : "CSM 3 × " + r.light.resolution;
   $("size").textContent = canvas.width + " × " + canvas.height;
 }
 function refresh() {
   if (!raf) raf = requestAnimationFrame(draw);
 }
+function styleLabel(m) {
+  return (
+    "低多边形 · " +
+    (m.roughness >= 0.76 ? "哑光" : m.roughness > 0.4 ? "半哑光" : "亮面") +
+    (m.metalness > 0.55 ? "金属" : "岩材") +
+    " · " +
+    m.pixels +
+    " px" +
+    (m.glow > 0.65 && m.vein > 0 ? " · 发光矿脉" : "")
+  );
+}
 function changed() {
   save("draft");
+  save("section", c);
+  if (!inCave) {
+    const m = r.material;
+    $("hintStyle").textContent = styleLabel(m);
+  }
   refresh();
 }
 function field(k, [label, min, max, step, unit]) {
@@ -94,7 +159,32 @@ function field(k, [label, min, max, step, unit]) {
     (["facets", "fill", "rim", "shafts", "pixels"].includes(k) ? " break" : "");
   const name = tab + "-" + k;
   el.innerHTML = '<label for="' + name + '">' + label + "</label>";
-  const group = r[tab];
+  const group = (inCave ? c : r)[tab];
+  if (min === true) {
+    const b = document.createElement("button");
+    b.id = name;
+    b.setAttribute("aria-pressed", group[k]);
+    b.textContent = label;
+    const state = document.createElement("span");
+    state.textContent = group[k] ? "开启" : "关闭";
+    b.append(state);
+    b.onclick = () => {
+      group[k] = !group[k];
+      show(tab);
+      changed();
+      $(name).focus({ preventScroll: true });
+    };
+    if (k === "bridge") {
+      b.className = "bridgeToggle";
+      b.disabled = !group.down;
+      if (!group.down) {
+        state.textContent = "需开启下方深渊";
+        b.setAttribute("aria-pressed", "false");
+      }
+      $("fields").append(b);
+    } else $("pathsGrid").append(b);
+    return;
+  }
   const input = (type, desc) => {
     const node = document.createElement("input");
     node.type = type;
@@ -168,7 +258,7 @@ function field(k, [label, min, max, step, unit]) {
       const seed = document.createElement("div");
       seed.className = "seed";
       const dice = document.createElement("button");
-      dice.innerHTML = icon("dice") + "换一块";
+      dice.innerHTML = icon("dice") + (inCave ? "换地形" : "换一块");
       dice.id = "dice";
       dice.onclick = () => {
         group[k] = 1 + ((group[k] + Math.floor(Math.random() * 99998)) % 99999);
@@ -183,56 +273,121 @@ function field(k, [label, min, max, step, unit]) {
 }
 function show(g) {
   tab = g;
+  if (inCave) sectionTab = g;
+  else rockTab = g;
+  const groups = inCave ? caveGroups : controls;
   for (const t of $("tabs").children)
     t.setAttribute("aria-pressed", t.id === "tab-" + g);
-  $("caption").textContent = controls[g][1];
+  $("caption").textContent = groups[g][1];
   $("fields").replaceChildren();
-  Object.entries(controls[g][2]).forEach(([k, def]) => field(k, def));
+  if (tab === "paths") {
+    const grid = document.createElement("div");
+    grid.id = "pathsGrid";
+    $("fields").append(grid);
+  }
+  Object.entries(groups[g][2]).forEach(([k, def]) => field(k, def));
+  const help = document.createElement("p");
+  help.id = "help";
+  if (inCave) {
+    help.textContent = {
+      room: "地形种子与岩样种子独立。返回工坊换材质，洞室轮廓和开口会保留。",
+      paths: "上、下控制中央竖井，左、右控制侧壁开口。下方开启后可以架设木桥。",
+      lamp: "在画面中拖动矿灯，或调节位置。灯色和强度独立于单石布光，曝光跟随岩样。",
+      view: "保持相机水平。调整取景不会重新生成地形，点击还原本组可恢复全景。",
+    }[tab];
+  } else {
+    const style = document.createElement("span");
+    style.id = "hintStyle";
+    help.append(style);
+    const m = r.material;
+    style.textContent = styleLabel(m);
+  }
+  $("fields").append(help);
   $("scroll").scrollTop = 0;
 }
-function loadUI() {
-  $("preset").value = r.preset;
-  $("title").textContent = presets[r.preset][0];
-  $("restore").disabled = !load("baseline");
-  show(tab);
-  changed();
-}
+
 for (const [k, [title]] of Object.entries(presets))
   $("preset").add(new Option(title, k));
-for (const [k, [title]] of Object.entries(controls)) {
-  const btn = document.createElement("button");
-  btn.innerHTML = icon(k) + title;
-  btn.id = "tab-" + k;
-  btn.onclick = () => show(k);
-  $("tabs").append(btn);
+function loadUI() {
+  document.body.classList.toggle("section", inCave);
+  for (const [key, isActive] of [
+    ["rockPage", !inCave],
+    ["cavePage", inCave],
+  ]) {
+    if (isActive) $(key).setAttribute("aria-current", "page");
+    else $(key).removeAttribute("aria-current");
+  }
+  $("preset").value = r.preset;
+  $("presetTitle").textContent = inCave ? "沿用岩样" : "岩样预设";
+  $("title").textContent = presets[r.preset][0];
+  $("serial").textContent = inCave ? "CAVE  /  002" : "ROCK  /  001";
+  $("instruction").textContent = inCave ? "拖动矿灯位置" : "拖动旋转岩石";
+  $("canvas").setAttribute(
+    "aria-label",
+    inCave ? "洞穴横版切面，拖动矿灯" : "洞穴岩石，拖动旋转",
+  );
+  $("switchPage").textContent = "返回修改材质";
+  $("switchPage").href = "#rock";
+  $("reset").title = inCave ? "重置洞穴设置，保留岩样" : "重置整套预设";
+  $("save").lastChild.textContent = inCave ? "保存洞穴" : "保存本机基准";
+  $("saveNote").textContent = inCave
+    ? "保存、复制和导出包含岩样与洞穴"
+    : "修改会在此浏览器自动暂存";
+  $("copy").title = inCave ? "复制岩样与洞穴" : "复制当前五组参数";
+  $("restore").disabled = !(inCave
+    ? load("savedSection", readSection)
+    : load("baseline"));
+  $("tabs").replaceChildren();
+  for (const [k, [title]] of Object.entries(inCave ? caveGroups : controls)) {
+    const btn = document.createElement("button");
+    btn.innerHTML = icon(k) + title;
+    btn.id = "tab-" + k;
+    btn.onclick = () => show(k);
+    $("tabs").append(btn);
+  }
+  show(inCave ? sectionTab : rockTab);
+  changed();
 }
+window.addEventListener("hashchange", () => {
+  inCave = location.hash === "#cave";
+  loadUI();
+});
 $("preset").onchange = () => {
   r = defaults($("preset").value);
   loadUI();
 };
 $("groupReset").onclick = () => {
-  r[tab] = defaults(r.preset)[tab];
+  if (inCave) c[tab] = caveDefaults()[tab];
+  else r[tab] = defaults(r.preset)[tab];
   show(tab);
   changed();
 };
 $("reset").onclick = () => {
-  r = defaults(r.preset);
+  if (inCave) c = caveDefaults();
+  else r = defaults(r.preset);
   loadUI();
-  notify("已还原当前预设");
+  notify(inCave ? "已重置洞穴，保留当前岩样" : "已还原当前预设");
 };
 $("save").onclick = () => {
-  if (save("baseline")) {
+  const ok = inCave ? save("savedSection", sectionData()) : save("baseline");
+  if (ok) {
     $("restore").disabled = false;
-    notify("已保存本机基准 · 可随时读取");
+    notify(inCave ? "洞穴与岩样已在本机保存" : "已保存本机基准 · 可随时读取");
   } else notify("保存失败，请导出 JSON");
 };
 $("restore").onclick = () => {
-  const d = load("baseline");
-  if (d) {
-    r = d;
-    loadUI();
-    notify("已读取本机基准");
+  if (inCave) {
+    const data = load("savedSection", readSection);
+    if (!data) return;
+    r = data.rock;
+    c = data.cave;
+  } else {
+    const data = load("baseline");
+    if (!data) return;
+    r = identify(data);
   }
+  loadUI();
+  notify(inCave ? "已读取洞穴与岩样" : "已读取本机基准");
 };
 $("wire").onclick = () => {
   wire = !wire;
@@ -240,10 +395,10 @@ $("wire").onclick = () => {
   refresh();
 };
 for (const m of ["cave", "plain"])
-  $(m).onclick = () => {
+  $("mode-" + m).onclick = () => {
     mode = m;
     for (const id of ["cave", "plain"])
-      $(id).setAttribute("aria-pressed", m === id);
+      $("mode-" + id).setAttribute("aria-pressed", m === id);
     refresh();
   };
 let drag;
@@ -251,12 +406,33 @@ canvas.onpointerdown = (e) => {
   if (!e.isPrimary) return;
   canvas.setPointerCapture(e.pointerId);
   drag = [e.clientX, r.shape.rotation];
+  if (inCave) moveLamp(e);
 };
 canvas.onlostpointercapture = () => {
   drag = null;
 };
+function moveLamp(e) {
+  const b = canvas.getBoundingClientRect(),
+    v = frame(c, b.width / b.height);
+  const x = v.x + ((e.clientX - b.x) / b.width - 0.5) * v.w;
+  const y = v.y + (0.5 - (e.clientY - b.y) / b.height) * v.h;
+  c.lamp.x = Math.min(45, Math.max(-45, Math.round((100 * x) / c.room.width)));
+  c.lamp.y = Math.min(90, Math.max(8, Math.round((100 * y) / c.room.height)));
+  if (tab === "lamp")
+    for (let axis of ["x", "y"]) {
+      const n = $("lamp-" + axis),
+        s = n.closest(".field").querySelector("input[type=range]");
+      n.value = s.value = c.lamp[axis];
+      s.style.setProperty(
+        "--pct",
+        (100 * (+s.value - s.min)) / (s.max - s.min) + "%",
+      );
+    }
+  changed();
+}
 canvas.onpointermove = (e) => {
   if (!drag || !e.isPrimary) return;
+  if (inCave) return moveLamp(e);
   const a = Math.round(
     drag[1] + ((e.clientX - drag[0]) * 180) / canvas.clientWidth,
   );
@@ -282,11 +458,15 @@ $("shot").onclick = () => {
   draw();
   canvas.toBlob((blob) =>
     blob
-      ? download(blob, "rock-" + r.shape.seed + ".png")
+      ? download(
+          blob,
+          (inCave ? "cave-" + c.room.seed : "rock-" + r.shape.seed) + ".png",
+        )
       : notify("无法输出图片"),
   );
 };
-const parameterText = () => JSON.stringify(r, null, 2) + "\n";
+const parameterText = () =>
+  JSON.stringify(inCave ? sectionData() : r, null, 2) + "\n";
 function selectParameters() {
   const field = $("parameters");
   field.focus();
@@ -308,7 +488,7 @@ $("copy").onclick = async () => {
 $("export").onclick = () =>
   download(
     new Blob([parameterText()], { type: "application/json" }),
-    "rules.json",
+    inCave ? "cave.json" : "rules.json",
   );
 $("import").onclick = () => $("file").click();
 $("file").onchange = async () => {
@@ -316,8 +496,13 @@ $("file").onchange = async () => {
   if (!f) return;
   try {
     if (f.size > 65536) throw Error("文件超过 64 KB");
-    const data = readRules(JSON.parse(await f.text()));
-    r = data;
+    const data = JSON.parse(await f.text());
+    if (data.format === "abyss-keeper/cave-1") {
+      const next = readSection(data);
+      r = next.rock;
+      c = next.cave;
+      if (!inCave) location.hash = "#cave";
+    } else r = identify(readRules(data));
     loadUI();
     notify("规则已导入");
   } catch (e) {
@@ -326,5 +511,6 @@ $("file").onchange = async () => {
     $("file").value = "";
   }
 };
+save("visited", true);
 loadUI();
 new ResizeObserver(refresh).observe(canvas);

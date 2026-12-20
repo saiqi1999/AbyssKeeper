@@ -467,8 +467,12 @@ input[type="color"]::-webkit-color-swatch {
   padding-inline: 8px;
 }
 @container (max-width: 317px) {
-  .buttons button svg { display: none; }
-  .buttons button { padding-inline: 5px; }
+  .buttons button svg {
+    display: none;
+  }
+  .buttons button {
+    padding-inline: 5px;
+  }
 }
 #manual {
   width: min(90vw, 460px);
@@ -477,8 +481,12 @@ input[type="color"]::-webkit-color-swatch {
   background: var(--panel);
   padding: 20px;
 }
-#manual::backdrop { background: #030609ad; }
-#manual p { color: var(--sub); }
+#manual::backdrop {
+  background: #030609ad;
+}
+#manual p {
+  color: var(--sub);
+}
 #manual textarea {
   width: 100%;
   height: min(35dvh, 290px);
@@ -729,6 +737,173 @@ input[type="color"]::-webkit-color-swatch {
 }
 @media (max-width: 365px) {
   h1 {
+    display: none;
+  }
+}
+.pages {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.pages a,
+#switchPage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #bfc6cb;
+  font-size: 14px;
+  font-weight: 550;
+  padding: 8px 16px;
+  text-decoration: none;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+.pages a[aria-current="page"] {
+  color: #ffcf84;
+  background: #443a2c;
+}
+#switchPage {
+  position: absolute;
+  z-index: 1;
+  right: 26px;
+  bottom: 26px;
+  background: #1c1b1ad9;
+  color: #ffcf84;
+  border: 1px solid #947346;
+}
+#switchPage:hover,
+.pages a:hover {
+  background: #494034;
+  color: #fff;
+}
+body:not(.section) #switchPage,
+.section .mode,
+.section #wire {
+  display: none;
+}
+.section #canvas {
+  touch-action: none;
+  cursor: crosshair;
+}
+.section .info {
+  pointer-events: none;
+}
+.section #stats {
+  font-variant-numeric: tabular-nums;
+}
+.section h2 {
+  font-size: 21px;
+}
+#stats {
+  max-width: 75vw;
+}
+#preset {
+  max-width: 100%;
+}
+.preset {
+  min-width: 0;
+  white-space: nowrap;
+}
+#pathsGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+#pathsGrid button,
+.bridgeToggle {
+  height: 43px;
+  border-radius: 6px;
+  justify-content: space-between;
+}
+#pathsGrid button[aria-pressed="true"],
+.bridgeToggle[aria-pressed="true"] {
+  background: #18332f;
+  color: #a6ebce;
+  border-color: #387362;
+}
+#pathsGrid button span,
+.bridgeToggle span {
+  font-size: 12px;
+  color: inherit;
+}
+.bridgeToggle {
+  width: 100%;
+  margin-top: 8px;
+}
+#help {
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+  line-height: 1.7;
+  font-size: 13px;
+  color: #a9b5c1;
+}
+#hintStyle {
+  color: #d5c8b5;
+  line-height: 1.65;
+}
+@media (max-width: 820px) {
+  header {
+    padding: 0 12px;
+    gap: 10px;
+  }
+  .actions span {
+    display: none;
+  }
+  .pages a {
+    padding: 7px 9px;
+    font-size: 13px;
+  }
+  .actions button {
+    padding: 0 8px;
+  }
+}
+@media (max-width: 610px) {
+  .brand div {
+    display: none;
+  }
+  .brand svg {
+    width: 26px;
+  }
+  .section h2 {
+    font-size: 16px;
+  }
+  #switchPage {
+    right: 12px;
+    bottom: 12px;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  #pathsGrid {
+    gap: 6px;
+    margin: 6px 0;
+  }
+  #pathsGrid button,
+  .bridgeToggle {
+    height: 37px;
+  }
+  .buttons button {
+    min-height: 39px;
+  }
+}
+@media (max-width: 385px) {
+  header {
+    padding: 0 8px;
+    gap: 5px;
+  }
+  .actions button svg {
+    display: none;
+  }
+  .pages a {
+    font-size: 12px;
+    padding: 7px;
+  }
+}
+@media (max-width: 338px) {
+  .brand {
     display: none;
   }
 }
