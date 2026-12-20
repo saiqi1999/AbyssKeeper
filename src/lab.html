@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101418">
+<title>岩样工坊 · Abyss Keeper</title>
+<style>/* STYLES */</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 36 40" width="34" height="38" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M18 2 34 11 31 29 18 38 5 29 2 11Z M2 11 13 15 18 38 23 15 34 11 M13 15 18 2 23 15 M9 9 6 12 10 26 15 31 M27 9 30 12 26 26 21 31"/></svg>
+   <div><b>ABYSS KEEPER</b><small>深渊管理人</small></div>
+  </div>
+  <span class="slash"></span><h1>岩样工坊</h1>
+  <div class="actions">
+    <button id="import" title="从 JSON 导入规则" data-icon="up">导入<span>规则</span></button>
+    <input type="file" id="file" hidden accept=".json,application/json">
+    <button class="primary" id="export" title="导出完整 JSON" data-icon="down">导出<span>规则</span></button>
+  </div>
+</header>
+<main>
+  <div id="viewport">
+    <div id="stage">
+      <canvas id="canvas" aria-label="洞穴岩石实时预览，水平拖动调整岩石朝向"></canvas>
+      <div class="info">
+        <div class="serial">ROCK <em>/</em> 001</div>
+        <h2 id="title"></h2>
+        <div id="stats"></div>
+      </div>
+      <div class="overlay">
+        <button data-icon="mesh" id="wire" title="显示切面边缘" aria-label="显示切面边缘" aria-pressed="false"></button>
+        <button data-icon="pic" id="shot" title="保存无界面 PNG" aria-label="保存无界面 PNG"></button>
+      </div>
+      <div class="hint"><span data-icon="rotate"></span>拖动旋转岩石</div>
+      <div class="mode"><button id="cave" aria-pressed="true">洞穴</button><button id="plain" aria-pressed="false">素景</button></div>
+      <div id="error" hidden>无法启动 3D 预览。请用支持 WebGL 2 的浏览器打开本地 HTML。</div>
+    </div>
+    <div class="foot"><span><i></i> 水平正交</span><span>LOW POLY</span><span>PBR</span><span id="csm"></span><span id="size"></span></div>
+  </div>
+  <aside>
+    <div class="tools">
+      <label class="preset">岩样预设<select id="preset" aria-label="岩样预设"></select></label>
+      <button data-icon="refresh" id="reset" title="重置整套预设">重置</button>
+    </div>
+    <nav id="tabs" aria-label="参数分类"></nav>
+    <div id="scroll">
+      <div class="category"><strong id="caption"></strong><button id="groupReset">还原本组</button></div>
+      <div id="fields"></div>
+    </div>
+    <div class="bottom"><div class="note" id="saveNote">修改会在此浏览器自动暂存</div>
+      <div class="buttons">
+        <button id="restore" data-icon="undo">读取</button>
+        <button id="save" data-icon="save">保存本机基准</button>
+      </div>
+    </div>
+  </aside>
+</main>
+<output id="toast" role="status"></output>
+<script>/* BUNDLE */</script>
+</body>
+</html>
